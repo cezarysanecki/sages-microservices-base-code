@@ -1,0 +1,146 @@
+[
+  {
+    "branch": "01-ddd",
+    "title": "Domain-Driven Design i granice mikroserwisu"
+  },
+  {
+    "branch": "02-architecture-metrics",
+    "title": "Metryki architektury kodu z użyciem ArchUnit"
+  },
+  {
+    "branch": "03-archunit",
+    "title": "Testy reguł architektonicznych z ArchUnit"
+  },
+  {
+    "branch": "04-jmolecules",
+    "title": "Wykonywalny model DDD z jMolecules"
+  },
+  {
+    "branch": "05-messaging",
+    "title": "Niezawodna komunikacja asynchroniczna z RabbitMQ"
+  },
+  {
+    "branch": "06-events",
+    "title": "Komunikacja zdarzeniowa z Apache Kafka"
+  },
+  {
+    "branch": "07-transactional-messaging",
+    "title": "Transactional Outbox i niezawodne publikowanie zdarzeń"
+  },
+  {
+    "branch": "08-protocol-buffers",
+    "title": "Ewolucja kontraktów Protocol Buffers"
+  },
+  {
+    "branch": "09-openapi",
+    "title": "Kontrakt REST i dokumentacja OpenAPI"
+  },
+  {
+    "branch": "10-projection-pagination",
+    "title": "Projekcja i paginacja danych przez API"
+  },
+  {
+    "branch": "11-grpc",
+    "title": "Komunikacja synchroniczna z gRPC"
+  },
+  {
+    "branch": "12-exactly-once",
+    "title": "Exactly-once: granice gwarancji"
+  },
+  {
+    "branch": "13-http-cache",
+    "title": "Warunkowe żądania i HTTP Cache"
+  },
+  {
+    "branch": "14-debezium",
+    "title": "Change Data Capture z Debezium"
+  },
+  {
+    "branch": "15-load-balancing",
+    "title": "Równoważenie obciążenia konsumentów Kafka"
+  },
+  {
+    "branch": "16-versioning",
+    "title": "Bezpieczna ewolucja i wycofywanie API"
+  },
+  {
+    "branch": "17-resilience",
+    "title": "Powtarzalne testy rezyliencji"
+  },
+  {
+    "branch": "18-service-discovery",
+    "title": "Service Discovery z Consulem"
+  },
+  {
+    "branch": "19-api-gateway",
+    "title": "API Gateway: routing, bezpieczeństwo i kompromisy"
+  },
+  {
+    "branch": "20-api-composition",
+    "title": "API Composition i Backend for Frontend"
+  },
+  {
+    "branch": "21-cqrs",
+    "title": "CQRS: osobne modele zapisu i odczytu"
+  },
+  {
+    "branch": "22-locking",
+    "title": "Konflikty współbieżności i blokady bazodanowe"
+  },
+  {
+    "branch": "23-nosql-types",
+    "title": "Dobór modelu i bazy NoSQL"
+  },
+  {
+    "branch": "24-foreign-keys-aggregates",
+    "title": "Problem N+1 między mikroserwisami"
+  },
+  {
+    "branch": "25-reporting",
+    "title": "OLAP i snapshot analityczny z Apache Spark"
+  },
+  {
+    "branch": "26-auth",
+    "title": "Uwierzytelnianie i autoryzacja mikroserwisów"
+  },
+  {
+    "branch": "27-distributed-cache",
+    "title": "Rozproszony cache i cache stampede z Hazelcast"
+  },
+  {
+    "branch": "28-throttling",
+    "title": "Throttling, rate limiting i bulkhead"
+  },
+  {
+    "branch": "29-metrics",
+    "title": "Metryki aplikacyjne i SLI z Micrometerem"
+  },
+  {
+    "branch": "30-saga-orchestrated",
+    "title": "Saga z orkiestracją: przebieg i kompensacja"
+  },
+  {
+    "branch": "31-event-sourcing",
+    "title": "Event Sourcing i odtwarzanie stanu"
+  },
+  {
+    "branch": "32-pact",
+    "title": "Consumer-Driven Contracts z Pact"
+  },
+  {
+    "branch": "33-configurability",
+    "title": "Konfiguracja zewnętrzna z Consulem"
+  },
+  {
+    "branch": "34-health-check",
+    "title": "Health Check API i gotowość usług"
+  },
+  {
+    "branch": "35-log-aggregation",
+    "title": "Strukturalne logi: Fluent Bit, OpenSearch i Dashboards"
+  },
+  {
+    "branch": "36-open-telemetry",
+    "title": "OpenTelemetry: od alertu do trace'u i logu"
+  }
+]
