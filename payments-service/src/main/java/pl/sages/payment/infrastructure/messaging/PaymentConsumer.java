@@ -1,6 +1,7 @@
 package pl.sages.payment.infrastructure.messaging;
 
 import io.smallrye.reactive.messaging.annotations.Blocking;
+import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import io.vertx.core.json.JsonObject;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -13,10 +14,12 @@ import pl.sages.payment.domain.payment.PaymentService;
 @ApplicationScoped
 public class PaymentConsumer {
     private final PaymentService payments;
+    private final ConsumptionLog consumption;
 
     @Inject
-    public PaymentConsumer(PaymentService payments) {
+    public PaymentConsumer(PaymentService payments, ConsumptionLog consumption) {
         this.payments = payments;
+        this.consumption = consumption;
     }
 
     @Incoming("orders-placed-in")
@@ -32,6 +35,14 @@ public class PaymentConsumer {
                     event.getLong("orderId"),
                     Long.parseLong(event.getString("totalPrice")),
                     event.getString("currency"));
+            message.getMetadata(IncomingKafkaRecordMetadata.class)
+                    .ifPresent(
+                            metadata ->
+                                    consumption.record(
+                                            event.getString("messageId"),
+                                            String.valueOf(metadata.getKey()),
+                                            metadata.getPartition(),
+                                            metadata.getOffset()));
             // The CDI transactional method returned only after its local commit.
             return message.ack();
         } catch (RuntimeException failure) {
