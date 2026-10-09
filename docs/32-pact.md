@@ -1,0 +1,17 @@
+Podstawowy wariant kończy się na lokalnym pliku Pact i weryfikacji providera. Broker, publikacja wyników oraz can-i-deploy są opcjonalnym rozszerzeniem. Rozwiązanie i test systemowy poniżej obejmują również to rozszerzenie.
+
+# 32 — Pact i bramka wdrożenia
+
+ProductPactConsumerTest uruchamia rzeczywisty klient REST ProductApi i ProductLookup przeciw mockowi Pact. Dwa kontrakty dotyczą ceny USD ponad 2^53 (tekst JSON, dokładny long w domenie) i 404 bez produktu. Nazwy uczestników: orders i products. Pakt powstaje w order-service/target/pacts/orders-products.json. ProductPactProviderTest weryfikuje lokalny artefakt na rzeczywistym Quarkusie i PostgreSQL. Jawne stany providera przygotowują rekordy przez JDBC, ponieważ callback @State może działać poza kontekstem CDI rozszerzenia. Profile testowe pozostają niezabezpieczone wyłącznie w izolowanym środowisku.
+
+PactBrokerIT uruchamia prawdziwy Broker, PostgreSQL, Kafka, RabbitMQ oraz oba JAR-y. Publikuje kontrakt przez przypięty pact-cli, pobiera go w ProductPactBrokerTest z Brokera i publikuje wynik. Sprawdza także rzeczywistą synchronizację cen Order: duża cena jest dokładna, a 404 zachowuje dotychczasową cenę 7. Deployment zapisuje dopiero przy działających procesach; na końcu wyrejestrowuje je.
+
+Przed commitem brancha katalog roboczy nie ma jeszcze własnego SHA commita. Test tworzy osobny, lokalny Git snapshot dokładnych źródeł, które przeszły już test konsumenta i lokalnego providera w reaktorze. Publikuje SHA tego niezmiennego snapshotu, a nie poprzedni SHA rozwiązania. Źródła snapshotu i SHA są wskazane w system-tests/target/pact-broker/snapshot-path.txt oraz source-sha.log. To artefakt testu; nie zmienia branchy rozwiązania. W CI po commicie używaj jego SHA z czystego checkoutu.
+
+Kontrolowana zmiana działa przez proxy przed rzeczywistym Product: usuwa tylko price z rzeczywistego JSON-u. Konfiguracja transformacji jest zapisana i wykonywana z oddzielnego snapshotu Git (breaking SHA). Kontrakt i stany pozostają bez zmian. Weryfikacja musi wykazać brak pola price, opublikować niezgodny wynik i zablokować can-i-deploy dla tej wersji. Wersja kompatybilna nadal przechodzi. Żaden broken deployment nie jest rejestrowany.
+
+Przed commitem uruchom bash scripts/verify.sh. Pełna bramka generuje Pacty, sprawdza lokalnego providera i wykonuje PactBrokerIT. Dowody: system-tests/target/pact-broker/evidence.txt, good-verification.log, breaking-verification.log, can-good.log, can-breaking.log i can-restored.log.
+
+Ręczne laboratorium: docker compose -f compose-pact.yml up -d --wait. Użyj source version SHA i gałęzi z czystego checkoutu. Polecenia publikacji, weryfikacji, tworzenia środowiska, can-i-deploy i record-deployment są podane w książce. Broker działa na localhost:9292; konfiguracja jest wyłącznie lokalna i nie posiada HA ani trwałości po usunięciu kontenerów.
+
+Quarkiverse Pact 1.6.1 jest przypięte; testy nie polegają na trybie continuous testing. Sprawdzają oba rozszerzenia na Quarkusie 3.40.1.

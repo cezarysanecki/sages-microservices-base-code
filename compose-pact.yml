@@ -1,0 +1,22 @@
+services:
+  pact-postgres:
+    image: postgres:18.6
+    environment:
+      POSTGRES_DB: pact
+      POSTGRES_USER: pact
+      POSTGRES_PASSWORD: pact
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pact -d pact"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  pact-broker:
+    image: pactfoundation/pact-broker:3.0.0-pactbroker2.121.2
+    depends_on:
+      pact-postgres:
+        condition: service_healthy
+    environment:
+      PACT_BROKER_DATABASE_URL: postgres://pact:pact@pact-postgres/pact
+      PACT_BROKER_BASE_URL: http://localhost:9292
+      PACT_BROKER_LOG_LEVEL: INFO
+    ports: ["127.0.0.1:9292:9292"]
