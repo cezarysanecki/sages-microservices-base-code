@@ -1,0 +1,12 @@
+syntax = "proto3";
+package payment.legacy.v1;
+option java_package = "pl.sages.payment.contract.legacy";
+option java_multiple_files = true;
+message PaymentRequest {
+  int64 order_id = 1;
+  int64 amount = 2;
+}
+message PaymentStatus {
+  int64 order_id = 1;
+  string legacy_status = 2;
+}

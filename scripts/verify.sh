@@ -11,4 +11,7 @@ if ! mvn -B clean verify "$@" > ".verification/${stage}.log" 2>&1; then
 fi
 cat ".verification/${stage}.log"
 docker compose config --quiet
+for check in scripts/checks/*.sh; do
+  [[ -f "$check" ]] && bash "$check"
+done
 git diff --check
