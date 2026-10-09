@@ -1,0 +1,11 @@
+### Zdrowe instancje w katalogu
+GET http://localhost:8500/v1/health/service/product-service?passing=true
+
+### Gotowość pierwszej instancji
+GET http://localhost:8082/q/health/ready
+
+### Gotowość drugiej instancji
+GET http://localhost:8086/q/health/ready
+
+### Odczyt Product przez Order i Storka
+GET http://localhost:8080/catalog/products/1
