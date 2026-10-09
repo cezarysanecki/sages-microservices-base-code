@@ -32,6 +32,19 @@ public class Payment {
     @Column(name = "message_id", nullable = false, unique = true)
     private UUID messageId;
 
+    public void markProcessing() {
+        if (status == PaymentStatus.WAITING) {
+            status = PaymentStatus.PROCESSING;
+        }
+    }
+
+    public void authorize() {
+        if (status == PaymentStatus.CANCELLED) {
+            throw new IllegalStateException("Cancelled payment");
+        }
+        status = PaymentStatus.SUCCESS;
+    }
+
     protected Payment() {}
 
     public Payment(UUID messageId, long orderId, long amount, String currency) {

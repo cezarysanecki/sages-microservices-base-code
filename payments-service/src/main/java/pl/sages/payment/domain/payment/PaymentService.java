@@ -37,4 +37,48 @@ public class PaymentService {
                 .getResultStream()
                 .findFirst();
     }
+
+    @Transactional
+    public Progress simulate(long orderId, long amount, String currency, PaymentStatus target) {
+        var payment =
+                em.createQuery("from Payment where orderId=:order", Payment.class)
+                        .setParameter("order", orderId)
+                        .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+                        .getResultStream()
+                        .findFirst()
+                        .orElseThrow(jakarta.persistence.NoResultException::new);
+        describe(payment, amount, currency);
+        if (payment.getStatus() == PaymentStatus.WAITING && target == PaymentStatus.PROCESSING) {
+            payment.markProcessing();
+        } else if (payment.getStatus() == PaymentStatus.PROCESSING
+                && target == PaymentStatus.SUCCESS) {
+            payment.authorize();
+        }
+        return describe(payment, amount, currency);
+    }
+
+    @Transactional
+    public Progress progress(long orderId, long amount, String currency) {
+        return describe(
+                find(orderId).orElseThrow(jakarta.persistence.NoResultException::new),
+                amount,
+                currency);
+    }
+
+    private Progress describe(Payment payment, long amount, String currency) {
+        if (payment.getAmount() != amount || !payment.getCurrency().equals(currency)) {
+            throw new IllegalArgumentException("Request does not match the registered payment");
+        }
+        return new Progress(
+                payment.getOrderId(),
+                payment.getAmount(),
+                payment.getCurrency(),
+                payment.getStatus());
+    }
+
+    public record Progress(long orderId, long amount, String currency, PaymentStatus status) {
+        public boolean terminal() {
+            return status == PaymentStatus.SUCCESS || status == PaymentStatus.CANCELLED;
+        }
+    }
 }

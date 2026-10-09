@@ -5,15 +5,22 @@ option java_multiple_files = true;
 message PaymentRequest {
   int64 order_id = 1;
   int64 amount = 2;
+  string currency = 3;
 }
 message PaymentStatus {
   int64 order_id = 1;
   string legacy_status = 2 [deprecated = true];
   Status current_status = 3;
+  int64 amount = 4;
+  string currency = 5;
 }
 enum Status {
   STATUS_UNSPECIFIED = 0;
   STATUS_WAITING = 1;
   STATUS_CANCELLED = 2;
   STATUS_SUCCESS = 3;
+  STATUS_PROCESSING = 4;
+}
+service PaymentService {
+  rpc ProcessPayment(PaymentRequest) returns (stream PaymentStatus);
 }

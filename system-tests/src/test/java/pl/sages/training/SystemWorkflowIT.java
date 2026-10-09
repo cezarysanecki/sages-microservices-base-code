@@ -89,6 +89,8 @@ class SystemWorkflowIT {
                                 "-Dquarkus.http.host=127.0.0.1",
                                 "-Dquarkus.datasource.jdbc.url=" + jdbc(db),
                                 "-Dkafka.bootstrap.servers=" + kafka.getBootstrapServers(),
+                                "-Dquarkus.grpc.clients.PaymentService.host=localhost",
+                                "-Dquarkus.grpc.clients.PaymentService.port=" + paymentPort,
                                 "-Drabbitmq-host=" + rabbit.getHost(),
                                 "-Drabbitmq-port=" + rabbit.getMappedPort(5672),
                                 "-jar",
@@ -161,6 +163,40 @@ class SystemWorkflowIT {
                 assertEquals(1, rs.getInt(1));
             }
         }
+    }
+
+    @Test
+    void orderCallsPaymentGrpcServerAndReceivesPersistedFinalStatus() throws Exception {
+        long order = createAndFillOrder();
+        assertEquals(200, post(orderPort, "/orders/" + order + "/place", null).statusCode());
+        awaitStatus(paymentPort, "/payments/order/" + order, 200, Duration.ofSeconds(30));
+        var accepted =
+                post(
+                        orderPort,
+                        "/payments",
+                        "{\"orderId\":" + order + ",\"amount\":\"1200\",\"currency\":\"PLN\"}");
+        assertEquals(202, accepted.statusCode(), accepted.body());
+        String id = JSON.readTree(accepted.body()).path("requestId").asText();
+        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        JsonNode result = null;
+        while (System.nanoTime() < deadline) {
+            result = JSON.readTree(get(orderPort, "/payments/requests/" + id).body());
+            if (result.path("completed").asBoolean()) {
+                break;
+            }
+            Thread.sleep(50);
+        }
+        assertNotNull(result);
+        assertTrue(result.path("completed").asBoolean(), result.toString());
+        assertTrue(result.path("failure").isNull(), result.toString());
+        assertEquals(
+                List.of("STATUS_WAITING", "STATUS_PROCESSING", "STATUS_SUCCESS"),
+                JSON.convertValue(result.path("statuses"), List.class));
+        assertEquals(
+                "SUCCESS",
+                JSON.readTree(get(paymentPort, "/payments/order/" + order).body())
+                        .path("status")
+                        .asText());
     }
 
     private static long createAndFillOrder() throws Exception {

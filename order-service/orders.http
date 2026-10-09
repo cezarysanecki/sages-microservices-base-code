@@ -141,3 +141,14 @@ POST http://localhost:8080/orders/{{orderId}}/place
 
 ### Efekt po stronie Payment
 GET http://localhost:8081/payments/order/{{orderId}}
+
+### gRPC: przyjęcie żądania daje requestId i Location
+POST http://localhost:8080/payments
+Content-Type: application/json
+
+{"orderId":12345,"amount":"9007199254740993","currency":"USD"}
+
+> {% client.global.set("paymentRequestId", response.body.requestId); %}
+
+### Kolejne statusy strumienia; completed=true po trzecim
+GET http://localhost:8080/payments/requests/{{paymentRequestId}}
