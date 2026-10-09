@@ -11,6 +11,7 @@ import pl.sages.order.domain.inventory.InventoryService;
 @ApplicationScoped
 @org.jmolecules.ddd.annotation.Service
 public class OrderService {
+    private final OrderCreatedPublisher createdPublisher;
     private final OrderItemPublisher publisher;
     private final OrderRepository orderRepository;
     private final Instance<DiscountPolicy> discountPolicies;
@@ -21,7 +22,9 @@ public class OrderService {
             OrderRepository orderRepository,
             Instance<DiscountPolicy> discountPolicies,
             InventoryService inventoryService,
-            OrderItemPublisher publisher) {
+            OrderItemPublisher publisher,
+            OrderCreatedPublisher createdPublisher) {
+        this.createdPublisher = createdPublisher;
         this.publisher = publisher;
         this.orderRepository = orderRepository;
         this.discountPolicies = discountPolicies;
@@ -44,6 +47,13 @@ public class OrderService {
     public OrderId createOrder(Long customerId) {
         Order order = new Order(customerId);
         orderRepository.upsert(order);
+        createdPublisher.publish(
+                new OrderCreatedEvent(
+                        java.util.UUID.randomUUID(),
+                        1,
+                        order.getId().id(),
+                        customerId,
+                        java.time.Instant.now()));
         return order.getId();
     }
 
