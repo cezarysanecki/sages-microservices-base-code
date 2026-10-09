@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
 @Embeddable
+@org.jmolecules.ddd.annotation.ValueObject
 public record Quantity(@Column(name = "quantity") int value) {
 
     public Quantity {

@@ -15,15 +15,17 @@ import lombok.Setter;
 @Setter(AccessLevel.PACKAGE)
 @Entity
 @Table(name = "orders")
-public class Order {
-    @Id
-    @GeneratedValue
-    @Column(name = "id")
-    private Long id;
+@org.jmolecules.ddd.annotation.AggregateRoot
+public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, OrderId> {
+    @org.jmolecules.ddd.annotation.Identity
+    @EmbeddedId
+    @Setter(AccessLevel.NONE)
+    private OrderId id;
 
     @Column(name = "order_date", nullable = false)
     private LocalDate orderDate;
 
+    @org.jmolecules.ddd.annotation.Association
     @Column(name = "customer_id", nullable = false)
     private Long customerId; // związek z agregatem Customer
 
@@ -47,6 +49,13 @@ public class Order {
         }
         this.customerId = customerId;
         this.orderDate = Objects.requireNonNull(orderDate, "orderDate");
+    }
+
+    public void assignIdentity(OrderId identity) {
+        if (id != null) {
+            throw new IllegalStateException("Identity already assigned");
+        }
+        id = Objects.requireNonNull(identity);
     }
 
     public void applyDiscount(Discount discount) {

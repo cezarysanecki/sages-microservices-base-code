@@ -5,15 +5,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+@org.jmolecules.ddd.annotation.Repository
 public interface OrderRepository {
 
     void upsert(Order order);
 
-    Optional<Order> findOne(Long id);
+    Optional<Order> findOne(OrderId id);
 
     Stream<Order> findMany();
 
-    boolean deleteById(Long id);
+    boolean deleteById(OrderId id);
 
     List<Order> findByCustomerId(Long customerId);
 

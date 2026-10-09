@@ -10,12 +10,15 @@ import lombok.Setter;
 @Setter(AccessLevel.PACKAGE)
 @Entity
 @Table(name = "order_items")
-public class OrderItem {
+@org.jmolecules.ddd.annotation.Entity
+public class OrderItem implements org.jmolecules.ddd.types.Entity<Order, Long> {
+    @org.jmolecules.ddd.annotation.Identity
     @Id
     @GeneratedValue
     @Column(name = "id")
     private Long id;
 
+    @org.jmolecules.ddd.annotation.Association
     @Column(name = "product_id", nullable = false)
     private Long productId; // związek z innym agregatem o nazwie Product
 

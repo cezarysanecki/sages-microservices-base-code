@@ -9,6 +9,7 @@ import java.util.Optional;
 import pl.sages.order.domain.inventory.InventoryService;
 
 @ApplicationScoped
+@org.jmolecules.ddd.annotation.Service
 public class OrderService {
     private final OrderRepository orderRepository;
     private final Instance<DiscountPolicy> discountPolicies;
@@ -25,26 +26,26 @@ public class OrderService {
     }
 
     @Transactional
-    public Optional<FullOrder> fetchFullOrder(Long orderId) {
+    public Optional<FullOrder> fetchFullOrder(OrderId orderId) {
         return orderRepository
                 .findOne(orderId)
                 .map(order -> new FullOrder(order, List.copyOf(order.getItems())));
     }
 
     @Transactional
-    public Optional<Order> fetchBasicOrderInfo(Long orderId) {
+    public Optional<Order> fetchBasicOrderInfo(OrderId orderId) {
         return orderRepository.findOne(orderId);
     }
 
     @Transactional
-    public Long createOrder(Long customerId) {
+    public OrderId createOrder(Long customerId) {
         Order order = new Order(customerId);
         orderRepository.upsert(order);
         return order.getId();
     }
 
     @Transactional
-    public boolean addItem(Long orderId, Long productId, Quantity quantity, Price price) {
+    public boolean addItem(OrderId orderId, Long productId, Quantity quantity, Price price) {
         return orderRepository
                 .findOne(orderId)
                 .map(
@@ -57,7 +58,7 @@ public class OrderService {
     }
 
     @Transactional
-    public Optional<Boolean> removeItem(Long orderId, Long productId) {
+    public Optional<Boolean> removeItem(OrderId orderId, Long productId) {
         return orderRepository
                 .findOne(orderId)
                 .map(
@@ -79,7 +80,7 @@ public class OrderService {
     }
 
     @Transactional
-    public boolean applyDiscount(Long orderId, Discount discount) {
+    public boolean applyDiscount(OrderId orderId, Discount discount) {
         return orderRepository
                 .findOne(orderId)
                 .map(
@@ -91,7 +92,7 @@ public class OrderService {
     }
 
     @Transactional
-    public void processOrder(Long orderId) {
+    public void processOrder(OrderId orderId) {
         Order order = orderRepository.findOne(orderId).orElseThrow();
         order.getItems()
                 .forEach(

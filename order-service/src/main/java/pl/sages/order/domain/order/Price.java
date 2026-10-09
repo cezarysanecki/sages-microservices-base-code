@@ -6,6 +6,7 @@ import jakarta.persistence.Embeddable;
 import java.util.Objects;
 
 @Embeddable
+@org.jmolecules.ddd.annotation.ValueObject
 public record Price(
         @JsonFormat(shape = JsonFormat.Shape.STRING) @Column(name = "price") long value,
         @Column(name = "currency", length = 3, nullable = false) String currency) {

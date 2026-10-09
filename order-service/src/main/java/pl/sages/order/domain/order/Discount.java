@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 @Embeddable
+@org.jmolecules.ddd.annotation.ValueObject
 public record Discount(
         @Column(name = "discount", precision = 5, scale = 2, nullable = false)
                 BigDecimal percentage)

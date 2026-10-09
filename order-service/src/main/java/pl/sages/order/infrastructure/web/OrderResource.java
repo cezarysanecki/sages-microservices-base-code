@@ -6,6 +6,7 @@ import jakarta.ws.rs.core.MediaType;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import pl.sages.order.domain.order.Discount;
+import pl.sages.order.domain.order.OrderId;
 import pl.sages.order.domain.order.OrderService;
 import pl.sages.order.domain.order.Price;
 import pl.sages.order.domain.order.Quantity;
@@ -21,7 +22,9 @@ public class OrderResource {
     @GET
     @Path("/{orderId}")
     public OrderService.FullOrder getOrder(@PathParam("orderId") Long orderId) {
-        return orderService.fetchFullOrder(orderId).orElseThrow(NotFoundException::new);
+        return orderService
+                .fetchFullOrder(new OrderId(orderId))
+                .orElseThrow(NotFoundException::new);
     }
 
     @POST
@@ -29,7 +32,7 @@ public class OrderResource {
         if (createOrderDTO == null) {
             throw new BadRequestException("Order is required");
         }
-        return orderService.createOrder(createOrderDTO.customerId());
+        return orderService.createOrder(createOrderDTO.customerId()).id();
     }
 
     @POST
@@ -39,7 +42,7 @@ public class OrderResource {
             throw new BadRequestException("Item is required");
         }
         if (!orderService.addItem(
-                orderId, itemDTO.productId(), itemDTO.quantity(), itemDTO.price())) {
+                new OrderId(orderId), itemDTO.productId(), itemDTO.quantity(), itemDTO.price())) {
             throw new NotFoundException();
         }
         return true;
@@ -51,7 +54,8 @@ public class OrderResource {
         if (dto == null) {
             throw new BadRequestException("Discount is required");
         }
-        if (!orderService.applyDiscount(orderId, Discount.of(dto.discountPercentage()))) {
+        if (!orderService.applyDiscount(
+                new OrderId(orderId), Discount.of(dto.discountPercentage()))) {
             throw new NotFoundException();
         }
         return true;
@@ -61,7 +65,9 @@ public class OrderResource {
     @Path("/{orderId}/items/{productId}")
     public boolean removeItemFromOrder(
             @PathParam("orderId") Long orderId, @PathParam("productId") Long productId) {
-        return orderService.removeItem(orderId, productId).orElseThrow(NotFoundException::new);
+        return orderService
+                .removeItem(new OrderId(orderId), productId)
+                .orElseThrow(NotFoundException::new);
     }
 
     public record ApplyDiscountDTO(BigDecimal discountPercentage) {
