@@ -89,7 +89,7 @@
   },
   {
     "branch": "23-nosql-types",
-    "title": "Dobór modelu i bazy NoSQL"
+    "title": "Test scenariuszowy: dobór modelu i bazy NoSQL"
   },
   {
     "branch": "24-foreign-keys-aggregates",
