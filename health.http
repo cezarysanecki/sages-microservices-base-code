@@ -1,0 +1,8 @@
+### Zakończenie startu: 200 i UP
+GET http://localhost:8080/q/health/started
+
+### Gotowość przyjmowania ruchu
+GET http://localhost:8080/q/health/ready
+
+### Żywotność procesu
+GET http://localhost:8080/q/health/live
