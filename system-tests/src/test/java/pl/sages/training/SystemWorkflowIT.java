@@ -105,6 +105,9 @@ class SystemWorkflowIT {
                 new ArrayList<>(
                         List.of(
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                                "-Dtraining.auth.enabled=false",
+                                "-Dmp.jwt.verify.publickey.location="
+                                        + RegressionSecurity.publicKeyLocation(),
                                 "-Dquarkus.http.port=" + port,
                                 "-Dquarkus.http.host=127.0.0.1",
                                 "-Dquarkus.hibernate-orm.schema-management.strategy="

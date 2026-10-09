@@ -1,7 +1,11 @@
+@adminToken = WKLEJ_TOKEN_ADMIN
+
 @orderId = 1
 
 ### Odczyt efektu zdarzenia Kafka
 GET http://localhost:8081/payments/order/{{orderId}}
+Authorization: Bearer {{adminToken}}
 
 ### Brak płatności
 GET http://localhost:8081/payments/order/9223372036854775807
+Authorization: Bearer {{adminToken}}

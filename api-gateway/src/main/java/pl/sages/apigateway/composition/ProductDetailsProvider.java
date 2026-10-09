@@ -17,6 +17,10 @@ public class ProductDetailsProvider {
     private final Semaphore permits = new Semaphore(4, true);
 
     public ProductDetails get(URI address, long id, long deadline) {
+        return get(address, id, deadline, null);
+    }
+
+    public ProductDetails get(URI address, long id, long deadline, String authorization) {
         boolean acquired = false;
         try {
             acquired =
@@ -32,7 +36,7 @@ public class ProductDetailsProvider {
             if (address == null) {
                 return ProductDetails.unavailable(id);
             }
-            var response = http.get(address, "/v1/products/" + id, deadline);
+            var response = http.get(address, "/v1/products/" + id, deadline, authorization);
             if (response.statusCode() == 404) {
                 return new ProductDetails(id, null, null, null, "NOT_FOUND");
             }

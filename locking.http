@@ -1,7 +1,9 @@
+@userToken = WKLEJ_TOKEN_KLIENTA_42
 @orderUrl = http://localhost:8080
 
 ### Utwórz zamówienie
 POST {{orderUrl}}/orders
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"customerId":42}
@@ -12,12 +14,14 @@ Content-Type: application/json
 
 ### Dodaj pozycję
 POST {{orderUrl}}/orders/{{lockingOrderId}}/items
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"productId":1,"quantity":{"value":1},"price":{"value":"1000","currency":"PLN"}}
 
 ### Pobierz aktualną wersję
 GET {{orderUrl}}/orders/{{lockingOrderId}}
+Authorization: Bearer {{userToken}}
 
 > {%
     client.global.set("lockingVersion", response.body.order.version);
@@ -25,27 +29,32 @@ GET {{orderUrl}}/orders/{{lockingOrderId}}
 
 ### Pierwszy zapis ze wskazaną wersją: 200
 POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"percentagePoints":"10","mode":"OPTIMISTIC","expectedVersion":{{lockingVersion}}}
 
 ### Powtórz starą wersję: 409
 POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"percentagePoints":"10","mode":"OPTIMISTIC","expectedVersion":{{lockingVersion}}}
 
 ### Retry w nowej transakcji: 200
 POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"percentagePoints":"15","mode":"RETRY"}
 
 ### Pessimistic: 200 i kolejny przyrost
 POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"percentagePoints":"5","mode":"PESSIMISTIC"}
 
 ### Wynik ma uwzględniać tylko trzy udane zmiany
 GET {{orderUrl}}/orders/{{lockingOrderId}}
+Authorization: Bearer {{userToken}}

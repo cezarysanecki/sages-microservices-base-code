@@ -1,17 +1,25 @@
+@adminToken = WKLEJ_TOKEN_ADMIN
+@userToken = WKLEJ_TOKEN_KLIENTA_42
 ### Licznik przed pierwszym odczytem
 GET http://localhost:8082/diagnostics/products
+Authorization: Bearer {{userToken}}
 
 ### Pierwsza kompozycja: miss
 GET http://localhost:8078/order-details/42
+Authorization: Bearer {{userToken}}
 
 ### Kolejna kompozycja: hit
 GET http://localhost:8078/order-details/42
+Authorization: Bearer {{userToken}}
 
 ### Licznik po odczytach
 GET http://localhost:8082/diagnostics/products
+Authorization: Bearer {{userToken}}
 
 ### Jawna invalidacja: 204
 DELETE http://localhost:8078/cache/products/1
+Authorization: Bearer {{adminToken}}
 
 ### Po invalidacji: ponowny miss
 GET http://localhost:8078/order-details/42
+Authorization: Bearer {{userToken}}

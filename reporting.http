@@ -1,8 +1,12 @@
+@adminToken = WKLEJ_TOKEN_ADMIN
 ### Pobierz dane JDBC do snapshotu: 200
 POST http://localhost:8078/reports/snapshot
+Authorization: Bearer {{adminToken}}
 
 ### Raport ze snapshotu: 200
 GET http://localhost:8078/reports/product-order-payment
+Authorization: Bearer {{adminToken}}
 
 ### Zapis Parquet i porównanie pełnego skanu z preagregacją: 200
 POST http://localhost:8078/reports/parquet/compare
+Authorization: Bearer {{adminToken}}

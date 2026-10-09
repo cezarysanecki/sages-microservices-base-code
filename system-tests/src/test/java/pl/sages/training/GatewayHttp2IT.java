@@ -141,6 +141,9 @@ class GatewayHttp2IT {
                         List.of(
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                                 "-Dquarkus.http.host=0.0.0.0",
+                                "-Dtraining.auth.enabled=false",
+                                "-Dmp.jwt.verify.publickey.location="
+                                        + RegressionSecurity.publicKeyLocation(),
                                 "-Dquarkus.http.port=" + port));
         command.addAll(settings);
         command.add("-jar");

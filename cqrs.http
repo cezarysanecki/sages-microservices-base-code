@@ -1,7 +1,10 @@
+@adminToken = WKLEJ_TOKEN_ADMIN
+@userToken = WKLEJ_TOKEN_KLIENTA_42
 @orderUrl = http://localhost:8080
 
 ### Komenda: zapisz identyfikator
 POST {{orderUrl}}/orders
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"customerId":42}
@@ -12,18 +15,23 @@ Content-Type: application/json
 
 ### Komenda: pozycja
 POST {{orderUrl}}/orders/{{cqrsOrderId}}/items
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"productId":1,"quantity":{"value":2},"price":{"value":"1000","currency":"PLN"}}
 
 ### Odczyt bezpośredni: natychmiastowy stan agregatu
 GET {{orderUrl}}/orders/{{cqrsOrderId}}
+Authorization: Bearer {{userToken}}
 
 ### Odczyt projekcji: powtarzaj do 200
 GET {{orderUrl}}/order-views/{{cqrsOrderId}}
+Authorization: Bearer {{userToken}}
 
 ### Odbuduj tylko projekcję: 202
 POST {{orderUrl}}/order-views/rebuild
+Authorization: Bearer {{adminToken}}
 
 ### Po zakończeniu odbudowy stan jest taki sam
 GET {{orderUrl}}/order-views/{{cqrsOrderId}}
+Authorization: Bearer {{userToken}}

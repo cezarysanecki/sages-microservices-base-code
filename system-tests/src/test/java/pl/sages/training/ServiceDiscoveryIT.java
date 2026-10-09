@@ -274,6 +274,9 @@ class ServiceDiscoveryIT {
                         List.of(
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                                 "-Dquarkus.profile=prod,discovery",
+                                "-Dtraining.auth.enabled=false",
+                                "-Dmp.jwt.verify.publickey.location="
+                                        + RegressionSecurity.publicKeyLocation(),
                                 "-Dquarkus.http.port=" + port,
                                 "-Dquarkus.http.host=0.0.0.0",
                                 "-Dquarkus.datasource.jdbc.url=jdbc:postgresql://"
@@ -333,6 +336,9 @@ class ServiceDiscoveryIT {
         Process process =
                 new ProcessBuilder(
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                                "-Dtraining.auth.enabled=false",
+                                "-Dmp.jwt.verify.publickey.location="
+                                        + RegressionSecurity.publicKeyLocation(),
                                 "-Dquarkus.http.port=" + port,
                                 "-Dquarkus.rest-client.consul-service-discovery.url=http://"
                                         + consul.getHost()

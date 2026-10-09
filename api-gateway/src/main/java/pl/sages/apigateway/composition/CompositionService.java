@@ -26,9 +26,17 @@ public class CompositionService {
     }
 
     public CustomerDetails compose(long customerId) throws Exception {
+        return compose(customerId, null);
+    }
+
+    public CustomerDetails compose(long customerId, String authorization) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1500);
         var response =
-                http.get(http.address("order-service"), "/orders/customer/" + customerId, deadline);
+                http.get(
+                        http.address("order-service"),
+                        "/orders/customer/" + customerId,
+                        deadline,
+                        authorization);
         if (response.statusCode() != 200) {
             throw new IllegalStateException("Order service returned " + response.statusCode());
         }
@@ -54,7 +62,7 @@ public class CompositionService {
         final URI address = productAddress;
         Map<Long, Future<ProductDetails>> pending = new LinkedHashMap<>();
         for (Long id : ids) {
-            pending.put(id, tasks.submit(() -> provider.get(address, id, deadline)));
+            pending.put(id, tasks.submit(() -> provider.get(address, id, deadline, authorization)));
         }
         Map<Long, ProductDetails> products = new LinkedHashMap<>();
         for (var entry : pending.entrySet()) {

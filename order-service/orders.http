@@ -1,5 +1,9 @@
+@userToken = WKLEJ_TOKEN_KLIENTA_1_USER
+@adminToken = WKLEJ_TOKEN_ADMIN
+
 ### Create a new order
 POST http://localhost:8080/orders
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -15,6 +19,7 @@ Content-Type: application/json
 
 ### Add item to the order
 POST http://localhost:8080/orders/{{orderId}}/items
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -37,6 +42,7 @@ Content-Type: application/json
 
 ### Apply discount to the order
 POST http://localhost:8080/orders/{{orderId}}/apply-discount
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -52,6 +58,7 @@ Content-Type: application/json
 
 ### Retrieve the order with full information
 GET http://localhost:8080/orders/{{orderId}}
+Authorization: Bearer {{userToken}}
 
 > {%
     client.test("Order retrieved successfully", function() {
@@ -65,6 +72,7 @@ GET http://localhost:8080/orders/{{orderId}}
 
 ### Reject a different currency
 POST http://localhost:8080/orders/{{orderId}}/items
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -81,6 +89,7 @@ Content-Type: application/json
 
 ### Verify rejected command did not change the order
 GET http://localhost:8080/orders/{{orderId}}
+Authorization: Bearer {{userToken}}
 
 > {%
     client.test("Order unchanged", function() {
@@ -94,6 +103,7 @@ GET http://localhost:8080/orders/{{orderId}}
 
 ### Remove the item
 DELETE http://localhost:8080/orders/{{orderId}}/items/1001
+Authorization: Bearer {{userToken}}
 
 > {%
     client.test("Item removed", function() {
@@ -104,6 +114,7 @@ DELETE http://localhost:8080/orders/{{orderId}}/items/1001
 
 ### Verify the empty order
 GET http://localhost:8080/orders/{{orderId}}
+Authorization: Bearer {{userToken}}
 
 > {%
     client.test("Empty order has no discount or balance", function() {
@@ -116,6 +127,7 @@ GET http://localhost:8080/orders/{{orderId}}
 
 ### Przywróć pozycję przed złożeniem zamówienia
 POST http://localhost:8080/orders/{{orderId}}/items
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {
@@ -138,29 +150,35 @@ Content-Type: application/json
 
 ### Odczytaj bieżącą wersję przed zmianą rabatu
 GET http://localhost:8080/orders/{{orderId}}
+Authorization: Bearer {{userToken}}
 
 > {% client.global.set("orderVersion", response.body.order.version); %}
 
 ### Zwiększenie rabatu z kontrolą wersji
 POST http://localhost:8080/orders/{{orderId}}/discount-increments
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"percentagePoints":"10","mode":"OPTIMISTIC","expectedVersion":{{orderVersion}}}
 
 ### Retry po konflikcie w nowej transakcji
 POST http://localhost:8080/orders/{{orderId}}/discount-increments
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"percentagePoints":"15","mode":"RETRY"}
 
 ### Złożenie zamówienia — zdarzenie zapisuje się w outbox
 POST http://localhost:8080/orders/{{orderId}}/place
+Authorization: Bearer {{userToken}}
 
 ### Efekt po stronie Payment
 GET http://localhost:8081/payments/order/{{orderId}}
+Authorization: Bearer {{adminToken}}
 
 ### gRPC: przyjęcie żądania daje requestId i Location
 POST http://localhost:8080/payments
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {"orderId":12345,"amount":"9007199254740993","currency":"USD"}
@@ -169,7 +187,9 @@ Content-Type: application/json
 
 ### Kolejne statusy strumienia; completed=true po trzecim
 GET http://localhost:8080/payments/requests/{{paymentRequestId}}
+Authorization: Bearer {{adminToken}}
 
 ### Update prices of unplaced orders; skipped products retain their previous price
 PUT http://localhost:8080/orders/sync/prices
+Authorization: Bearer {{adminToken}}
 

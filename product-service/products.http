@@ -1,3 +1,5 @@
+@adminToken = WKLEJ_TOKEN_ADMIN
+
 ### Pierwsza strona z wybranymi polami
 GET http://localhost:8082/products?page=0&size=10&fields=id&fields=name&fields=price
 
@@ -28,6 +30,7 @@ If-None-Match: {{productTag}}
 
 ### Change representation
 PUT http://localhost:8082/products/1
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {"name":"HTTP cache product","description":"Updated representation","price":"9007199254740993","currency":"PLN","category":{"categoryName":"Training","categoryGroup":"Books"}}
@@ -44,3 +47,4 @@ GET http://localhost:8082/v2/products/1
 
 ### Licznik odczytów tej instancji
 GET http://localhost:8082/diagnostics/products
+Authorization: Bearer {{adminToken}}

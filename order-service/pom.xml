@@ -11,6 +11,7 @@
     <packaging>quarkus</packaging>
 
     <properties>
+        <auth.extension>quarkus-smallrye-jwt</auth.extension>
         <compiler-plugin.version>3.15.0</compiler-plugin.version>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -135,6 +136,10 @@
         <dependency>
             <groupId>io.smallrye.stork</groupId>
             <artifactId>stork-service-discovery-consul</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>${auth.extension}</artifactId>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

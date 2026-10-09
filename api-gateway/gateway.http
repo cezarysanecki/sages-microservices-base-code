@@ -1,18 +1,26 @@
+@userToken = WKLEJ_TOKEN_KLIENTA_1_USER
+@adminToken = WKLEJ_TOKEN_ADMIN
+
 ### Odczyt przez bramę
 GET http://localhost:8078/gateway/product-service/v1/products/1
+Authorization: Bearer {{userToken}}
 X-Request-ID: gateway-demo
 
 ### Utworzenie zamówienia
 POST http://localhost:8078/gateway/order-service/orders
+Authorization: Bearer {{userToken}}
 Content-Type: application/json
 
 {"customerId":1}
 
 ### Nieznana trasa
 GET http://localhost:8078/gateway/unlisted/products
+Authorization: Bearer {{userToken}}
 
 ### Kompozycja
 GET http://localhost:8078/order-details/1
+Authorization: Bearer {{userToken}}
 
 ### Jawne unieważnienie produktu
 DELETE http://localhost:8078/cache/products/1
+Authorization: Bearer {{adminToken}}

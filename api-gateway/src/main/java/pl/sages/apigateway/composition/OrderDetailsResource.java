@@ -3,6 +3,7 @@ package pl.sages.apigateway.composition;
 import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -21,12 +22,14 @@ public class OrderDetailsResource {
 
     @GET
     @Path("/{customerId}")
-    public Response get(@PathParam("customerId") long customerId) {
+    public Response get(
+            @PathParam("customerId") long customerId,
+            @HeaderParam("Authorization") String authorization) {
         if (customerId <= 0) {
             return error(400, "Customer id must be positive");
         }
         try {
-            return Response.ok(composition.compose(customerId)).build();
+            return Response.ok(composition.compose(customerId, authorization)).build();
         } catch (IllegalArgumentException invalid) {
             return error(400, invalid.getMessage());
         } catch (TimeoutException timedOut) {

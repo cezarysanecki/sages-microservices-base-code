@@ -1,3 +1,5 @@
+@adminToken = WKLEJ_TOKEN_ADMIN
+@userToken = WKLEJ_TOKEN_KLIENTA_42
 ### Kontrakt Order
 GET http://localhost:8080/openapi
 Accept: application/json
@@ -8,9 +10,11 @@ Accept: application/json
 
 ### Błędny klient: 400 z polem message
 POST http://localhost:8080/orders
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {"customerId":0}
 
 ### Nieistniejące zamówienie: 404
 GET http://localhost:8080/orders/9223372036854775807
+Authorization: Bearer {{userToken}}

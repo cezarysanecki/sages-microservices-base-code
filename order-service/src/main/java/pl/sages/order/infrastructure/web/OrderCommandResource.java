@@ -20,6 +20,7 @@ import pl.sages.order.domain.order.command.ApplyDiscountCommand;
 import pl.sages.order.domain.order.command.CreateOrderCommand;
 import pl.sages.order.domain.order.command.PlaceOrderCommand;
 import pl.sages.order.domain.order.command.RemoveOrderItemCommand;
+import pl.sages.order.infrastructure.auth.SecurityAccess;
 import pl.sages.order.infrastructure.query.order.OrderViews.PriceView;
 
 @Path("/orders")
@@ -44,6 +45,7 @@ import pl.sages.order.infrastructure.query.order.OrderViews.PriceView;
 public class OrderCommandResource {
 
     private final OrderCommandHandler commands;
+    private final SecurityAccess access;
 
     @POST
     @Operation(summary = "Create empty order")
@@ -51,7 +53,9 @@ public class OrderCommandResource {
         if (createOrderDTO == null) {
             throw new BadRequestException("Order is required");
         }
-        return commands.handle(new CreateOrderCommand(createOrderDTO.customerId())).id();
+        return commands.handle(
+                        new CreateOrderCommand(access.createCustomer(createOrderDTO.customerId())))
+                .id();
     }
 
     @POST

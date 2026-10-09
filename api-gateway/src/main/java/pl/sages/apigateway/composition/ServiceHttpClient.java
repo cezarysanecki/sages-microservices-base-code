@@ -41,10 +41,15 @@ public class ServiceHttpClient {
 
     public HttpResponse<byte[]> get(URI address, String path, long deadline)
             throws IOException, InterruptedException, TimeoutException {
-        return executor.execute(
-                HttpRequest.newBuilder(URI.create(address.toASCIIString() + path)).GET().build(),
-                1048576,
-                deadline,
-                true);
+        return get(address, path, deadline, null);
+    }
+
+    public HttpResponse<byte[]> get(URI address, String path, long deadline, String authorization)
+            throws IOException, InterruptedException, TimeoutException {
+        var builder = HttpRequest.newBuilder(URI.create(address.toASCIIString() + path)).GET();
+        if (authorization != null) {
+            builder.header("Authorization", authorization);
+        }
+        return executor.execute(builder.build(), 1048576, deadline, true);
     }
 }

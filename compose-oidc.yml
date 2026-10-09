@@ -1,0 +1,12 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.5
+    command: [start-dev, --import-realm]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin-lab
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./workshop-realm.json:/opt/keycloak/data/import/workshop-realm.json:ro
+      - ./foreign-realm.json:/opt/keycloak/data/import/foreign-realm.json:ro
