@@ -1,0 +1,8 @@
+### Pobierz dane JDBC do snapshotu: 200
+POST http://localhost:8078/reports/snapshot
+
+### Raport ze snapshotu: 200
+GET http://localhost:8078/reports/product-order-payment
+
+### Zapis Parquet i porównanie pełnego skanu z preagregacją: 200
+POST http://localhost:8078/reports/parquet/compare

@@ -1,0 +1,9 @@
+
+### Materialize a fresh JDBC snapshot inside the gateway
+POST http://localhost:8078/reports/snapshot
+
+### Snapshot report (money is text, limit and truncation are explicit)
+GET http://localhost:8078/reports/product-order-payment
+
+### Export Parquet and compare full scan with preaggregation
+POST http://localhost:8078/reports/parquet/compare
