@@ -1,0 +1,17 @@
+### Licznik przed pierwszym odczytem
+GET http://localhost:8082/diagnostics/products
+
+### Pierwsza kompozycja: miss
+GET http://localhost:8078/order-details/42
+
+### Kolejna kompozycja: hit
+GET http://localhost:8078/order-details/42
+
+### Licznik po odczytach
+GET http://localhost:8082/diagnostics/products
+
+### Jawna invalidacja: 204
+DELETE http://localhost:8078/cache/products/1
+
+### Po invalidacji: ponowny miss
+GET http://localhost:8078/order-details/42

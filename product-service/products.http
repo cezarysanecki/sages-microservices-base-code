@@ -41,3 +41,6 @@ GET http://localhost:8082/v1/products/1
 
 ### New Money representation
 GET http://localhost:8082/v2/products/1
+
+### Licznik odczytów tej instancji
+GET http://localhost:8082/diagnostics/products

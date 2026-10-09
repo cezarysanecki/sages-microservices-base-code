@@ -46,8 +46,9 @@ class ServiceDiscoveryIT {
                         new GenericContainer<>("hashicorp/consul:2.0.4")
                                 .withExposedPorts(8500)
                                 .withCommand("agent", "-dev", "-client=0.0.0.0")
-                                .waitingFor(Wait.forHttp("/v1/status/leader"))) {
-            Startables.deepStart(orderDb, productDb, kafka, rabbit, consul).join();
+                                .waitingFor(Wait.forHttp("/v1/status/leader"));
+                var redis = new GenericContainer<>("redis:8.10.2").withExposedPorts(6379)) {
+            Startables.deepStart(orderDb, productDb, kafka, rabbit, consul, redis).join();
             String advertised = advertisedHost();
             String consulUrl = "http://" + consul.getHost() + ":" + consul.getMappedPort(8500);
             try {
@@ -103,7 +104,7 @@ class ServiceDiscoveryIT {
                     selected.add(response.headers().firstValue("X-Product-Instance").orElseThrow());
                 }
                 assertEquals(new HashSet<>(List.of("product-1", "product-2")), selected);
-                App gateway = launchGateway(consul);
+                App gateway = launchGateway(consul, redis);
                 apps.add(gateway);
                 awaitHealthy(gateway);
                 String gatewayBase = "http://127.0.0.1:" + gateway.port;
@@ -124,6 +125,7 @@ class ServiceDiscoveryIT {
                                                 + id
                                                 + ",\"quantity\":{\"value\":2},\"price\":{\"value\":\"9007199254740993\",\"currency\":\"PLN\"}}")
                                 .statusCode());
+                long readsBefore = productReads(first) + productReads(second);
                 var composite = get(gatewayBase + "/order-details/210018");
                 assertEquals(200, composite.statusCode(), composite.body());
                 JsonNode composition = JSON.readTree(composite.body());
@@ -150,6 +152,29 @@ class ServiceDiscoveryIT {
                                 .get(0)
                                 .path("productId")
                                 .asLong());
+                assertEquals(readsBefore + 1, productReads(first) + productReads(second));
+                assertEquals(200, get(gatewayBase + "/order-details/210018").statusCode());
+                assertEquals(
+                        readsBefore + 1,
+                        productReads(first) + productReads(second),
+                        "Warm composition must not call either Product replica");
+                assertEquals(
+                        204,
+                        HTTP.send(
+                                        HttpRequest.newBuilder(
+                                                        URI.create(
+                                                                gatewayBase
+                                                                        + "/cache/products/"
+                                                                        + id))
+                                                .DELETE()
+                                                .build(),
+                                        HttpResponse.BodyHandlers.discarding())
+                                .statusCode());
+                assertEquals(200, get(gatewayBase + "/order-details/210018").statusCode());
+                assertEquals(
+                        readsBefore + 2,
+                        productReads(first) + productReads(second),
+                        "Invalidation forces a fresh Product read");
                 first.process.destroyForcibly();
                 assertTrue(first.process.waitFor(10, TimeUnit.SECONDS));
                 awaitRegistry(consulUrl, "product-service", 1);
@@ -289,7 +314,14 @@ class ServiceDiscoveryIT {
         return new App(id, port, process);
     }
 
-    private static App launchGateway(GenericContainer<?> consul) throws Exception {
+    private static long productReads(App app) throws Exception {
+        return JSON.readTree(get("http://127.0.0.1:" + app.port + "/diagnostics/products").body())
+                .path("reads")
+                .asLong();
+    }
+
+    private static App launchGateway(GenericContainer<?> consul, GenericContainer<?> redis)
+            throws Exception {
         int port;
         try (var socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
@@ -306,6 +338,11 @@ class ServiceDiscoveryIT {
                                         + consul.getHost()
                                         + ":"
                                         + consul.getMappedPort(8500),
+                                "-Dquarkus.redis.hosts=redis://"
+                                        + redis.getHost()
+                                        + ":"
+                                        + redis.getMappedPort(6379),
+                                "-Dproduct.cache.enabled=true",
                                 "-jar",
                                 jar.toString())
                         .redirectErrorStream(true)

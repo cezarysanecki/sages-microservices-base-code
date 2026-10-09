@@ -25,6 +25,9 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
     static final AtomicInteger productActive = new AtomicInteger();
     static final AtomicInteger productPeak = new AtomicInteger();
     static int fixturePort;
+    static GenericContainer<?> redis;
+    static final java.util.concurrent.ConcurrentHashMap<Long, String> prices =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private GenericContainer<?> consul;
     private HttpServer fixture;
 
@@ -35,6 +38,10 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
                             .withCommand("agent", "-dev", "-client=0.0.0.0")
                             .withExposedPorts(8500);
             consul.start();
+            redis =
+                    new GenericContainer<>(DockerImageName.parse("redis:8.10.2"))
+                            .withExposedPorts(6379);
+            redis.start();
             fixture = HttpServer.create(new InetSocketAddress("0.0.0.0", 0), 0);
             fixture.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
             fixture.createContext(
@@ -44,7 +51,16 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
                         if (path.startsWith("/orders/customer/")) {
                             long customer =
                                     Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-                            int count = customer == 8002 ? 12 : customer == 8005 ? 0 : 2;
+                            int count =
+                                    customer == 8002
+                                            ? 12
+                                            : customer == 8005
+                                                    ? 0
+                                                    : customer == 810001
+                                                            ? 1
+                                                            : customer == 810010
+                                                                    ? 10
+                                                                    : customer == 810100 ? 100 : 2;
                             java.util.List<java.util.Map<String, Object>> items =
                                     new java.util.ArrayList<>();
                             for (int i = 0; i < count; i++) {
@@ -57,7 +73,9 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
                                                                 ? 1997L
                                                                 : customer == 8004
                                                                         ? 1999L
-                                                                        : 500L + i,
+                                                                        : customer >= 810001
+                                                                                ? 10000L + i
+                                                                                : 500L + i,
                                                 "quantity",
                                                 Map.of("value", 2),
                                                 "price",
@@ -105,13 +123,21 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
                             int active = productActive.incrementAndGet();
                             productPeak.accumulateAndGet(active, Math::max);
                             try {
-                                Thread.sleep(id == 1999 ? 2000 : 100);
+                                Thread.sleep(
+                                        id == 1999
+                                                ? 2000
+                                                : id >= 500 && id < 512 || id == 1001 || id == 1997
+                                                        ? 100
+                                                        : 0);
                                 byte[] data =
                                         ("{\"id\":"
                                                         + id
                                                         + ",\"name\":\"Product "
                                                         + id
-                                                        + "\",\"price\":\"9007199254740993\",\"currency\":\"PLN\"}")
+                                                        + "\",\"price\":\""
+                                                        + prices.getOrDefault(
+                                                                id, "9007199254740993")
+                                                        + "\",\"currency\":\"PLN\"}")
                                                 .getBytes(StandardCharsets.UTF_8);
                                 exchange.getResponseHeaders()
                                         .set("Content-Type", "application/json");
@@ -264,6 +290,10 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
                 Thread.sleep(100);
             }
             return Map.of(
+                    "quarkus.redis.hosts",
+                    "redis://" + redis.getHost() + ":" + redis.getMappedPort(6379),
+                    "product.cache.ttl-seconds",
+                    "1",
                     "quarkus.rest-client.consul-service-discovery.url",
                     base,
                     "gateway.max-bytes",
@@ -282,6 +312,9 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
         }
         if (consul != null) {
             consul.stop();
+        }
+        if (redis != null) {
+            redis.stop();
         }
     }
 }
