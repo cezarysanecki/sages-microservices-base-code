@@ -11,6 +11,7 @@ import pl.sages.order.domain.inventory.InventoryService;
 @ApplicationScoped
 @org.jmolecules.ddd.annotation.Service
 public class OrderService {
+    private final OrderPlacedRecorder placedRecorder;
     private final OrderCreatedPublisher createdPublisher;
     private final OrderItemPublisher publisher;
     private final OrderRepository orderRepository;
@@ -23,7 +24,9 @@ public class OrderService {
             Instance<DiscountPolicy> discountPolicies,
             InventoryService inventoryService,
             OrderItemPublisher publisher,
-            OrderCreatedPublisher createdPublisher) {
+            OrderCreatedPublisher createdPublisher,
+            OrderPlacedRecorder placedRecorder) {
+        this.placedRecorder = placedRecorder;
         this.createdPublisher = createdPublisher;
         this.publisher = publisher;
         this.orderRepository = orderRepository;
@@ -106,6 +109,28 @@ public class OrderService {
                 .map(
                         order -> {
                             order.applyDiscount(discount);
+                            return true;
+                        })
+                .orElse(false);
+    }
+
+    @Transactional
+    public boolean placeOrder(OrderId orderId) {
+        return orderRepository
+                .findOne(orderId)
+                .map(
+                        order -> {
+                            if (order.markPlaced()) {
+                                placedRecorder.record(
+                                        new OrderPlacedEvent(
+                                                java.util.UUID.randomUUID(),
+                                                1,
+                                                orderId.id(),
+                                                order.getCustomerId(),
+                                                Long.toString(order.getTotalPrice()),
+                                                order.currency(),
+                                                java.time.Instant.now()));
+                            }
                             return true;
                         })
                 .orElse(false);

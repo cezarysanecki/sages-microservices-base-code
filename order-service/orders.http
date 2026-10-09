@@ -113,3 +113,31 @@ GET http://localhost:8080/orders/{{orderId}}
         client.assert(response.body.order.totalPrice === "0", "Expected total zero");
     });
 %}
+
+### Przywróć pozycję przed złożeniem zamówienia
+POST http://localhost:8080/orders/{{orderId}}/items
+Content-Type: application/json
+
+{
+  "productId": 1001,
+  "quantity": {
+    "value": 1
+  },
+  "price": {
+    "value": "5000",
+    "currency": "USD"
+  }
+}
+
+> {%
+    client.test("Item added to order successfully", function () {
+        client.assert(response.status === 200, "Expected HTTP status 200");
+        client.assert(response.body === true, "Expected item to be added");
+    });
+%}
+
+### Złożenie zamówienia — zdarzenie zapisuje się w outbox
+POST http://localhost:8080/orders/{{orderId}}/place
+
+### Efekt po stronie Payment
+GET http://localhost:8081/payments/order/{{orderId}}

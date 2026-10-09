@@ -11,6 +11,8 @@
     <packaging>pom</packaging>
     <modules>
         <module>order-service</module>
+        <module>payments-service</module>
+        <module>system-tests</module>
     </modules>
     <build>
         <plugins>

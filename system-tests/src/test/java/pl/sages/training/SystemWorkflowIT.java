@@ -1,0 +1,222 @@
+package pl.sages.training;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.DockerClientFactory;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.lifecycle.Startables;
+
+class SystemWorkflowIT {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final HttpClient HTTP =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private static final List<Process> processes = new ArrayList<>();
+    private static final GenericContainer<?> orderDb = postgres();
+    private static final GenericContainer<?> paymentDb = postgres();
+    private static final KafkaContainer kafka = new KafkaContainer("apache/kafka:4.3.1");
+    private static final GenericContainer<?> rabbit =
+            new GenericContainer<>("rabbitmq:4.3.6-management")
+                    .withExposedPorts(5672)
+                    .waitingFor(Wait.forLogMessage(".*Server startup complete.*\\n", 1));
+    private static int orderPort;
+    private static int paymentPort;
+
+    private static GenericContainer<?> postgres() {
+        return new GenericContainer<>("postgres:18.6")
+                .withEnv("POSTGRES_DB", "workshop")
+                .withEnv("POSTGRES_USER", "quarkus")
+                .withEnv("POSTGRES_PASSWORD", "quarkus")
+                .withExposedPorts(5432)
+                .waitingFor(Wait.forListeningPort());
+    }
+
+    private static String jdbc(GenericContainer<?> db) {
+        return "jdbc:postgresql://" + db.getHost() + ":" + db.getMappedPort(5432) + "/workshop";
+    }
+
+    private static int freePort() throws Exception {
+        try (var socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
+    @BeforeAll
+    static void start() throws Exception {
+        Startables.deepStart(orderDb, paymentDb, kafka, rabbit).join();
+        orderPort = freePort();
+        paymentPort = freePort();
+        launch("order-service", orderPort, orderDb);
+        launch("payments-service", paymentPort, paymentDb);
+        awaitStatus(orderPort, "/orders/9223372036854775807", 404, Duration.ofSeconds(60));
+        awaitStatus(
+                paymentPort, "/payments/order/9223372036854775807", 404, Duration.ofSeconds(60));
+    }
+
+    private static void launch(String module, int port, GenericContainer<?> db) throws Exception {
+        Path jar =
+                Path.of("..", module, "target", "quarkus-app", "quarkus-run.jar")
+                        .toAbsolutePath()
+                        .normalize();
+        assertTrue(
+                Files.isRegularFile(jar),
+                "Run Maven verify from repository root first: missing " + jar);
+        Path log = Path.of("target", module + ".log");
+        Files.createDirectories(log.getParent());
+        List<String> args =
+                new ArrayList<>(
+                        List.of(
+                                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                                "-Dquarkus.http.port=" + port,
+                                "-Dquarkus.http.host=127.0.0.1",
+                                "-Dquarkus.datasource.jdbc.url=" + jdbc(db),
+                                "-Dkafka.bootstrap.servers=" + kafka.getBootstrapServers(),
+                                "-Drabbitmq-host=" + rabbit.getHost(),
+                                "-Drabbitmq-port=" + rabbit.getMappedPort(5672),
+                                "-jar",
+                                jar.toString()));
+        processes.add(
+                new ProcessBuilder(args)
+                        .redirectErrorStream(true)
+                        .redirectOutput(log.toFile())
+                        .start());
+    }
+
+    @AfterAll
+    static void stop() throws Exception {
+        for (var process : processes) {
+            process.destroy();
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+            }
+        }
+        rabbit.stop();
+        kafka.stop();
+        paymentDb.stop();
+        orderDb.stop();
+    }
+
+    @Test
+    void realServicesCompleteWorkflowAndRecoverPendingOutboxAfterKafkaOutage() throws Exception {
+        long healthy = createAndFillOrder();
+        assertEquals(200, post(orderPort, "/orders/" + healthy + "/place", null).statusCode());
+        var healthyPayment =
+                awaitStatus(paymentPort, "/payments/order/" + healthy, 200, Duration.ofSeconds(30));
+        assertEquals("1200", JSON.readTree(healthyPayment.body()).path("amount").asText());
+        var docker = DockerClientFactory.instance().client();
+        docker.pauseContainerCmd(kafka.getContainerId()).exec();
+        long interrupted;
+        try {
+            interrupted = createAndFillOrder();
+            assertEquals(
+                    200, post(orderPort, "/orders/" + interrupted + "/place", null).statusCode());
+            assertEquals(
+                    200, post(orderPort, "/orders/" + interrupted + "/place", null).statusCode());
+            assertEquals(404, get(paymentPort, "/payments/order/" + interrupted).statusCode());
+            try (var connection = DriverManager.getConnection(jdbc(orderDb), "quarkus", "quarkus");
+                    var statement =
+                            connection.prepareStatement(
+                                    "select count(*) from outbox_message where aggregate_id=? and"
+                                            + " topic='orders-placed' and status='PENDING'")) {
+                statement.setLong(1, interrupted);
+                try (var rs = statement.executeQuery()) {
+                    rs.next();
+                    assertEquals(1, rs.getInt(1));
+                }
+            }
+        } finally {
+            docker.unpauseContainerCmd(kafka.getContainerId()).exec();
+        }
+        var payment =
+                awaitStatus(
+                        paymentPort, "/payments/order/" + interrupted, 200, Duration.ofSeconds(40));
+        JsonNode body = JSON.readTree(payment.body());
+        assertEquals(interrupted, body.path("orderId").asLong());
+        assertEquals("1200", body.path("amount").asText());
+        try (var connection = DriverManager.getConnection(jdbc(paymentDb), "quarkus", "quarkus");
+                var statement =
+                        connection.prepareStatement(
+                                "select count(*) from payment where order_id=?")) {
+            statement.setLong(1, interrupted);
+            try (var rs = statement.executeQuery()) {
+                rs.next();
+                assertEquals(1, rs.getInt(1));
+            }
+        }
+    }
+
+    private static long createAndFillOrder() throws Exception {
+        var response = post(orderPort, "/orders", "{\"customerId\":1234}");
+        assertEquals(200, response.statusCode(), response.body());
+        long id = JSON.readTree(response.body()).asLong();
+        response =
+                post(
+                        orderPort,
+                        "/orders/" + id + "/items",
+                        "{\"productId\":1001,\"quantity\":{\"value\":2},\"price\":{\"value\":\"600\",\"currency\":\"PLN\"}}");
+        assertEquals(200, response.statusCode(), response.body());
+        return id;
+    }
+
+    private static HttpResponse<String> get(int port, String path) throws Exception {
+        return HTTP.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .timeout(Duration.ofSeconds(8))
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> post(int port, String path, String body) throws Exception {
+        return HTTP.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .timeout(Duration.ofSeconds(8))
+                        .header("Content-Type", "application/json")
+                        .POST(
+                                body == null
+                                        ? HttpRequest.BodyPublishers.noBody()
+                                        : HttpRequest.BodyPublishers.ofString(body))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> awaitStatus(
+            int port, String path, int status, Duration timeout) throws Exception {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        String last = "no response";
+        while (System.nanoTime() < deadline) {
+            try {
+                var response = get(port, path);
+                last = response.statusCode() + " " + response.body();
+                if (response.statusCode() == status) {
+                    return response;
+                }
+            } catch (java.io.IOException failure) {
+                last = failure.toString();
+            }
+            Thread.sleep(100);
+        }
+        for (var module : List.of("order-service", "payments-service")) {
+            System.err.println(Files.readString(Path.of("target", module + ".log")));
+        }
+        throw new AssertionError("Expected HTTP " + status + " from " + path + ", last: " + last);
+    }
+}

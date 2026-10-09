@@ -39,6 +39,21 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     @Setter(AccessLevel.NONE)
     private Discount discount = Discount.NONE;
 
+    @Column(name = "placed", nullable = false)
+    @Setter(AccessLevel.NONE)
+    private boolean placed;
+
+    public boolean markPlaced() {
+        if (placed) {
+            return false;
+        }
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("Cannot place an empty order");
+        }
+        placed = true;
+        return true;
+    }
+
     public Order(Long customerId) {
         this(customerId, LocalDate.now());
     }

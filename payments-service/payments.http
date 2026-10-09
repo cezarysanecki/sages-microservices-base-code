@@ -1,0 +1,7 @@
+@orderId = 1
+
+### Odczyt efektu zdarzenia Kafka
+GET http://localhost:8081/payments/order/{{orderId}}
+
+### Brak płatności
+GET http://localhost:8081/payments/order/9223372036854775807

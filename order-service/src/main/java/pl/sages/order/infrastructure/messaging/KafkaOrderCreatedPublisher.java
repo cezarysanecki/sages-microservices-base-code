@@ -8,10 +8,9 @@ import jakarta.inject.Inject;
 import java.time.Duration;
 import org.eclipse.microprofile.reactive.messaging.Channel;
 import pl.sages.order.domain.order.OrderCreatedEvent;
-import pl.sages.order.domain.order.OrderCreatedPublisher;
 
 @ApplicationScoped
-public class KafkaOrderCreatedPublisher implements OrderCreatedPublisher {
+public class KafkaOrderCreatedPublisher {
     private final ObjectMapper json;
     private final MutinyEmitter<String> emitter;
 

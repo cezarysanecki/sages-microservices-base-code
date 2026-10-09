@@ -61,6 +61,15 @@ public class OrderResource {
         return true;
     }
 
+    @POST
+    @Path("/{orderId}/place")
+    public boolean placeOrder(@PathParam("orderId") Long orderId) {
+        if (!orderService.placeOrder(new OrderId(orderId))) {
+            throw new NotFoundException();
+        }
+        return true;
+    }
+
     @DELETE
     @Path("/{orderId}/items/{productId}")
     public boolean removeItemFromOrder(
