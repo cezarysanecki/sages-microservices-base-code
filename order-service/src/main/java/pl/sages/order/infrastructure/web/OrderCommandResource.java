@@ -21,6 +21,7 @@ import pl.sages.order.domain.order.command.CreateOrderCommand;
 import pl.sages.order.domain.order.command.PlaceOrderCommand;
 import pl.sages.order.domain.order.command.RemoveOrderItemCommand;
 import pl.sages.order.infrastructure.auth.SecurityAccess;
+import pl.sages.order.infrastructure.config.CustomerPolicy;
 import pl.sages.order.infrastructure.query.order.OrderViews.PriceView;
 
 @Path("/orders")
@@ -46,6 +47,7 @@ public class OrderCommandResource {
 
     private final OrderCommandHandler commands;
     private final SecurityAccess access;
+    private final CustomerPolicy policy;
 
     @POST
     @Operation(summary = "Create empty order")
@@ -53,9 +55,9 @@ public class OrderCommandResource {
         if (createOrderDTO == null) {
             throw new BadRequestException("Order is required");
         }
-        return commands.handle(
-                        new CreateOrderCommand(access.createCustomer(createOrderDTO.customerId())))
-                .id();
+        long customer = access.createCustomer(createOrderDTO.customerId());
+        policy.check(customer);
+        return commands.handle(new CreateOrderCommand(customer)).id();
     }
 
     @POST

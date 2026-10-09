@@ -34,3 +34,7 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"customerId":42}
+
+### Current configured and applied customer policy (ADMIN)
+GET http://localhost:8080/configuration/customer-policy
+Authorization: Bearer {{token}}

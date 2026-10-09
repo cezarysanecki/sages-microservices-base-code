@@ -23,6 +23,7 @@ import pl.sages.order.domain.order.Discount;
 import pl.sages.order.domain.order.Price;
 import pl.sages.order.domain.order.Quantity;
 import pl.sages.order.infrastructure.auth.SecurityAccess;
+import pl.sages.order.infrastructure.config.CustomerPolicy;
 
 @Path("/v2/orders")
 @Consumes(MediaType.APPLICATION_JSON)
@@ -31,6 +32,7 @@ import pl.sages.order.infrastructure.auth.SecurityAccess;
 public class EventOrderResource {
     private final OrderEventStore store;
     private final SecurityAccess access;
+    private final CustomerPolicy policy;
 
     public record Create(long customerId) {}
 
@@ -49,7 +51,9 @@ public class EventOrderResource {
         if (command == null) {
             throw new BadRequestException("Body required");
         }
-        var event = store.create(access.createCustomer(command.customerId()));
+        long customer = access.createCustomer(command.customerId());
+        policy.check(customer);
+        var event = store.create(customer);
         return Response.created(URI.create("/v2/orders/" + event.orderId()))
                 .entity(event)
                 .tag("1")
