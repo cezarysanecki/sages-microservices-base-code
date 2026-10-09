@@ -1,31 +1,55 @@
 package pl.sages.product.infrastructure.web;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Sort;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.CacheControl;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.EntityTag;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Request;
+import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Date;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import pl.sages.product.domain.product.Product;
+import pl.sages.product.domain.product.ProductCategory;
 
 @Path("/products")
 @Produces(MediaType.APPLICATION_JSON)
 @Tag(name = "Product", description = "Catalog projection and pagination")
 public class ProductResource {
+    private final ObjectMapper mapper;
+
+    @Inject
+    public ProductResource(ObjectMapper mapper) {
+        this.mapper = mapper;
+    }
+
     private static final Set<String> ALLOWED =
             Set.of("id", "name", "description", "price", "currency", "category");
     private static final List<String> ALL =
@@ -74,12 +98,105 @@ public class ProductResource {
     @Path("/{id}")
     @Transactional
     @Operation(summary = "Read one product")
-    public Map<String, Object> getProduct(@PathParam("id") long id) {
+    public Response getProduct(
+            @PathParam("id") long id, @Context Request request, @Context HttpHeaders headers) {
         Product p = Product.findById(id);
         if (p == null) {
             throw new NotFoundException();
         }
-        return project(p, ALL);
+        Map<String, Object> body = project(p, ALL);
+        EntityTag tag = tag(body);
+        Response.ResponseBuilder conditional = request.evaluatePreconditions(tag);
+        // RESTEasy Reactive 3.40.1 compares weak validators with EntityTag.equals.
+        // GET If-None-Match requires weak comparison (RFC 9110 section 13.1.2).
+        if (conditional == null
+                && weakMatch(headers.getRequestHeader(HttpHeaders.IF_NONE_MATCH), tag)) {
+            conditional = Response.notModified();
+        }
+        CacheControl cache = new CacheControl();
+        cache.setPrivate(true);
+        cache.setMaxAge(3600);
+        return (conditional == null ? Response.ok(body) : conditional)
+                .tag(tag)
+                .lastModified(Date.from(p.getLastModified()))
+                .cacheControl(cache)
+                .build();
+    }
+
+    @PUT
+    @Path("/{id}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Transactional
+    @Operation(summary = "Replace product representation")
+    public Response updateProduct(@PathParam("id") long id, UpdateProduct input) {
+        Product p = Product.findById(id);
+        if (p == null) {
+            throw new NotFoundException();
+        }
+        if (input == null
+                || input.name() == null
+                || input.name().isBlank()
+                || input.name().length() > 255
+                || input.description() != null && input.description().length() > 1000
+                || input.currency() == null
+                || !Set.of("PLN", "USD").contains(input.currency())
+                || input.category() == null
+                || input.category().categoryName() == null
+                || input.category().categoryGroup() == null) {
+            throw new BadRequestException("Valid name, currency and category required");
+        }
+        final long price;
+        try {
+            price = Long.parseLong(input.price());
+        } catch (RuntimeException error) {
+            throw new BadRequestException("price must contain integer minor units");
+        }
+        if (price < 0) {
+            throw new BadRequestException("price must be nonnegative");
+        }
+        p.setName(input.name());
+        p.setDescription(input.description());
+        p.setPrice(price);
+        p.setCurrency(input.currency());
+        p.setCategory(input.category());
+        return Response.noContent().build();
+    }
+
+    public record UpdateProduct(
+            String name,
+            String description,
+            String price,
+            String currency,
+            ProductCategory category) {}
+
+    private static boolean weakMatch(List<String> values, EntityTag current) {
+        if (values == null) {
+            return false;
+        }
+        for (String value : values) {
+            if (value.trim().equals("*")) {
+                return true;
+            }
+            var matcher = Pattern.compile("(?:W/)?\\\"([^\\\"]*)\\\"").matcher(value);
+            while (matcher.find()) {
+                if (current.getValue().equals(matcher.group(1))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private EntityTag tag(Map<String, Object> body) {
+        try {
+            byte[] representation = mapper.writeValueAsBytes(body);
+            return new EntityTag(
+                    HexFormat.of()
+                            .formatHex(
+                                    MessageDigest.getInstance("SHA-256").digest(representation)));
+        } catch (JsonProcessingException | NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("Cannot calculate product representation tag", failure);
+        }
     }
 
     private static List<String> fields(List<String> requested) {

@@ -16,3 +16,22 @@ GET http://localhost:8082/products/1
 ### Kontrakt
 GET http://localhost:8082/openapi
 Accept: application/json
+
+### First response; save stable ETag
+GET http://localhost:8082/products/1
+
+> {% client.global.set("productTag", response.headers.valueOf("ETag")); %}
+
+### Revalidate: 304, empty body
+GET http://localhost:8082/products/1
+If-None-Match: {{productTag}}
+
+### Change representation
+PUT http://localhost:8082/products/1
+Content-Type: application/json
+
+{"name":"HTTP cache product","description":"Updated representation","price":"9007199254740993","currency":"PLN","category":{"categoryName":"Training","categoryGroup":"Books"}}
+
+### Old tag: 200 with new representation and new tag
+GET http://localhost:8082/products/1
+If-None-Match: {{productTag}}
