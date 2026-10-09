@@ -1,0 +1,12 @@
+### Odczyt przez bramę
+GET http://localhost:8078/gateway/product-service/v1/products/1
+X-Request-ID: gateway-demo
+
+### Utworzenie zamówienia
+POST http://localhost:8078/gateway/order-service/orders
+Content-Type: application/json
+
+{"customerId":1}
+
+### Nieznana trasa
+GET http://localhost:8078/gateway/unlisted/products

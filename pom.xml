@@ -13,6 +13,7 @@
         <module>order-service</module>
         <module>payments-service</module>
         <module>product-service</module>
+        <module>api-gateway</module>
         <module>system-tests</module>
     </modules>
     <build>
