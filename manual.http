@@ -19,3 +19,11 @@ Authorization: Bearer {{token}}
 ### 28: bounded concurrency, independent of the rate window
 GET http://localhost:8082/limits/bulkhead
 Authorization: Bearer {{token}}
+
+### 30: start owned order process; repeated call returns the same saga
+POST http://localhost:8080/orders/{{orderId}}/process
+Authorization: Bearer {{token}}
+
+### 30: process status, failure code and ordered history (owner only)
+GET http://localhost:8080/order-processes/{{sagaId}}
+Authorization: Bearer {{token}}

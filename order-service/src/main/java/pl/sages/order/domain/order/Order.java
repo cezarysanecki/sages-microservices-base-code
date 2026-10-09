@@ -50,6 +50,38 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     @Setter(AccessLevel.NONE)
     private boolean placed;
 
+    @Column(name = "process_state", nullable = false)
+    @Setter(AccessLevel.NONE)
+    private String processState = "NONE";
+
+    public void beginSaga() {
+        if (placed) {
+            throw new IllegalArgumentException("Order already submitted");
+        }
+        markPlaced();
+        processState = "RUNNING";
+    }
+
+    public void completeSaga() {
+        if (!processState.equals("RUNNING")) {
+            throw new IllegalStateException("No active saga");
+        }
+        processState = "COMPLETED";
+    }
+
+    public void rejectSaga() {
+        if (!processState.equals("RUNNING")) {
+            throw new IllegalStateException("No active saga");
+        }
+        processState = "REJECTED";
+    }
+
+    private void requireEditable() {
+        if (placed) {
+            throw new IllegalArgumentException("Submitted order is immutable");
+        }
+    }
+
     public boolean markPlaced() {
         if (placed) {
             return false;
@@ -81,6 +113,7 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     }
 
     public void applyDiscount(Discount discount) {
+        requireEditable();
         Objects.requireNonNull(discount, "discount");
         this.discount = items.isEmpty() ? Discount.NONE : discount;
     }
@@ -100,6 +133,7 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     // METODY BIZNESOWE zmieniające stan agregatu:
 
     public boolean addItem(Long productId, Quantity quantity, Price price) {
+        requireEditable();
         if (productId == null || productId <= 0) {
             throw new IllegalArgumentException("Positive product id required");
         }
@@ -151,6 +185,7 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     }
 
     public boolean removeItem(Long productId) {
+        requireEditable();
         if (productId == null || productId <= 0) {
             throw new IllegalArgumentException("Positive product id required");
         }
@@ -171,6 +206,7 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     }
 
     public void increaseDiscountBy(BigDecimal points) {
+        requireEditable();
         if (points == null || points.signum() <= 0) {
             throw new IllegalArgumentException("Positive percentage points required");
         }

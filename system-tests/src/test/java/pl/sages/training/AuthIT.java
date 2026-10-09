@@ -26,6 +26,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
@@ -225,6 +226,20 @@ class AuthIT {
                                 .path("price")
                                 .path("value")
                                 .asText());
+                assertStatus(403, send(route + "/" + id + "/process", "", bob));
+                var sagaStarted = send(route + "/" + id + "/process", "", alice);
+                assertStatus(202, sagaStarted);
+                String sagaId = JSON.readTree(sagaStarted.body()).path("sagaId").asText();
+                assertStatus(200, send(order + "/order-processes/" + sagaId, null, alice));
+                assertStatus(403, send(order + "/order-processes/" + sagaId, null, bob));
+                assertStatus(
+                        401,
+                        send(
+                                base("product-service") + "/saga/results/" + UUID.randomUUID(),
+                                null,
+                                null));
+                assertStatus(403, send(base("product-service") + "/saga/commands", "{}", alice));
+                assertStatus(403, send(base("payments-service") + "/saga/commands", "{}", alice));
                 for (String module : ports.keySet()) {
                     assertStatus(401, send(base(module) + "/auth/me", null, null));
                     assertStatus(200, send(base(module) + "/auth/me", null, alice));

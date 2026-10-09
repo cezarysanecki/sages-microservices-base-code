@@ -1,0 +1,48 @@
+@orderUrl = http://localhost:8080
+@ownerToken = WKLEJ_TOKEN_ALICE
+
+### Utwórz zamówienie właściciela
+POST {{orderUrl}}/orders
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{"customerId":42}
+
+> {%
+    client.test("Utworzono zamówienie", function () {
+        client.assert(response.status === 200, "Oczekiwano 200");
+    });
+    client.global.set("sagaOrderId", response.body);
+%}
+
+### Dodaj pozycję
+POST {{orderUrl}}/orders/{{sagaOrderId}}/items
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{"productId":1,"quantity":{"value":2},"price":{"value":"1000","currency":"PLN"}}
+
+### Uruchom Sagę: 202 i Location
+POST {{orderUrl}}/orders/{{sagaOrderId}}/process
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("Przyjęto proces", function () {
+        client.assert(response.status === 202, "Oczekiwano 202");
+    });
+    client.global.set("sagaId", response.body.sagaId);
+%}
+
+### Status: powtarzaj do stanu końcowego
+GET {{orderUrl}}/order-processes/{{sagaId}}
+Authorization: Bearer {{ownerToken}}
+
+### Powtórny start zwraca ten sam sagaId
+POST {{orderUrl}}/orders/{{sagaOrderId}}/process
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("Powtórny start nie tworzy nowego procesu", function () {
+        client.assert(response.body.sagaId === client.global.get("sagaId"), "Inny sagaId");
+    });
+%}
