@@ -2,6 +2,10 @@
 GET http://localhost:8080/openapi
 Accept: application/json
 
+### Kontrakt Product
+GET http://localhost:8082/openapi
+Accept: application/json
+
 ### Błędny klient: 400 z polem message
 POST http://localhost:8080/orders
 Content-Type: application/json

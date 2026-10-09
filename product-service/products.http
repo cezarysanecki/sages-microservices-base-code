@@ -1,0 +1,18 @@
+### Pierwsza strona z wybranymi polami
+GET http://localhost:8082/products?page=0&size=10&fields=id&fields=name&fields=price
+
+### Środkowa strona
+GET http://localhost:8082/products?page=1&size=10
+
+### Pusta strona
+GET http://localhost:8082/products?page=10000&size=10
+
+### Nieznane pole: 400
+GET http://localhost:8082/products?fields=unknown
+
+### Jeden produkt
+GET http://localhost:8082/products/1
+
+### Kontrakt
+GET http://localhost:8082/openapi
+Accept: application/json
