@@ -1,0 +1,104 @@
+package pl.sages.order.domain.order;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import java.util.List;
+import java.util.Optional;
+import pl.sages.order.domain.inventory.InventoryService;
+
+@ApplicationScoped
+public class OrderService {
+    private final OrderRepository orderRepository;
+    private final Instance<DiscountPolicy> discountPolicies;
+    private final InventoryService inventoryService;
+
+    @Inject
+    public OrderService(
+            OrderRepository orderRepository,
+            Instance<DiscountPolicy> discountPolicies,
+            InventoryService inventoryService) {
+        this.orderRepository = orderRepository;
+        this.discountPolicies = discountPolicies;
+        this.inventoryService = inventoryService;
+    }
+
+    @Transactional
+    public Optional<FullOrder> fetchFullOrder(Long orderId) {
+        return orderRepository
+                .findOne(orderId)
+                .map(order -> new FullOrder(order, List.copyOf(order.getItems())));
+    }
+
+    @Transactional
+    public Optional<Order> fetchBasicOrderInfo(Long orderId) {
+        return orderRepository.findOne(orderId);
+    }
+
+    @Transactional
+    public Long createOrder(Long customerId) {
+        Order order = new Order(customerId);
+        orderRepository.upsert(order);
+        return order.getId();
+    }
+
+    @Transactional
+    public boolean addItem(Long orderId, Long productId, Quantity quantity, Price price) {
+        return orderRepository
+                .findOne(orderId)
+                .map(
+                        order -> {
+                            order.addItem(productId, quantity, price);
+                            applyDiscounts(order);
+                            return true;
+                        })
+                .orElse(false);
+    }
+
+    @Transactional
+    public Optional<Boolean> removeItem(Long orderId, Long productId) {
+        return orderRepository
+                .findOne(orderId)
+                .map(
+                        order -> {
+                            boolean removed = order.removeItem(productId);
+                            applyDiscounts(order);
+                            return removed;
+                        });
+    }
+
+    private void applyDiscounts(Order order) {
+        Discount discount =
+                discountPolicies.stream()
+                        .filter(policy -> policy.isApplicable(order))
+                        .map(policy -> policy.calculateDiscount(order))
+                        .max(Discount::compareTo)
+                        .orElse(Discount.NONE);
+        order.applyDiscount(discount);
+    }
+
+    @Transactional
+    public boolean applyDiscount(Long orderId, Discount discount) {
+        return orderRepository
+                .findOne(orderId)
+                .map(
+                        order -> {
+                            order.applyDiscount(discount);
+                            return true;
+                        })
+                .orElse(false);
+    }
+
+    @Transactional
+    public void processOrder(Long orderId) {
+        Order order = orderRepository.findOne(orderId).orElseThrow();
+        order.getItems()
+                .forEach(
+                        item ->
+                                inventoryService.updateInventory(
+                                        item.getProductId(), item.getQuantity()));
+    }
+
+    public record FullOrder(Order order, List<OrderItem> items) {}
+}

@@ -1,0 +1,115 @@
+### Create a new order
+POST http://localhost:8080/orders
+Content-Type: application/json
+
+{
+  "customerId": 1
+}
+
+> {%
+    client.test("Order created successfully", function() {
+      client.assert(response.status === 200, "Expected HTTP status 200");
+      client.global.set("orderId", response.body);
+    });
+%}
+
+### Add item to the order
+POST http://localhost:8080/orders/{{orderId}}/items
+Content-Type: application/json
+
+{
+  "productId": 1001,
+  "quantity": {
+    "value": 1
+  },
+  "price": {
+    "value": "5000",
+    "currency": "USD"
+  }
+}
+
+> {%
+    client.test("Item added to order successfully", function () {
+        client.assert(response.status === 200, "Expected HTTP status 200");
+        client.assert(response.body === true, "Expected item to be added");
+    });
+%}
+
+### Apply discount to the order
+POST http://localhost:8080/orders/{{orderId}}/apply-discount
+Content-Type: application/json
+
+{
+  "discountPercentage": 10.0
+}
+
+> {%
+    client.test("Discount applied successfully", function() {
+      client.assert(response.status === 200, "Expected HTTP status 200");
+      client.assert(response.body === true, "Expected discount to be applied");
+    });
+%}
+
+### Retrieve the order with full information
+GET http://localhost:8080/orders/{{orderId}}
+
+> {%
+    client.test("Order retrieved successfully", function() {
+      client.assert(response.status === 200, "Expected HTTP status 200");
+      client.assert(response.body.items.length === 1, "Expected exactly one item");
+      client.assert(response.body.items[0].productId === 1001, "Expected product 1001");
+      client.assert(response.body.order.subtotalPrice === "5000", "Expected subtotal 5000");
+      client.assert(response.body.order.totalPrice === "4500", "Expected total 4500 after 10% discount");
+    });
+%}
+
+### Reject a different currency
+POST http://localhost:8080/orders/{{orderId}}/items
+Content-Type: application/json
+
+{
+  "productId": 1002,
+  "quantity": { "value": 1 },
+  "price": { "value": "1000", "currency": "PLN" }
+}
+
+> {%
+    client.test("Mixed currencies rejected", function() {
+        client.assert(response.status === 400, "Expected HTTP status 400");
+    });
+%}
+
+### Verify rejected command did not change the order
+GET http://localhost:8080/orders/{{orderId}}
+
+> {%
+    client.test("Order unchanged", function() {
+        client.assert(response.status === 200, "Expected HTTP status 200");
+        client.assert(response.body.items.length === 1, "Expected original item only");
+        client.assert(response.body.items[0].productId === 1001, "Expected original product");
+        client.assert(response.body.order.subtotalPrice === "5000", "Expected unchanged subtotal");
+        client.assert(response.body.order.totalPrice === "4500", "Expected unchanged total");
+    });
+%}
+
+### Remove the item
+DELETE http://localhost:8080/orders/{{orderId}}/items/1001
+
+> {%
+    client.test("Item removed", function() {
+        client.assert(response.status === 200, "Expected HTTP status 200");
+        client.assert(response.body === true, "Expected item to be removed");
+    });
+%}
+
+### Verify the empty order
+GET http://localhost:8080/orders/{{orderId}}
+
+> {%
+    client.test("Empty order has no discount or balance", function() {
+        client.assert(response.status === 200, "Expected HTTP status 200");
+        client.assert(response.body.items.length === 0, "Expected no items");
+        client.assert(response.body.order.discount === "0.00", "Expected discount reset");
+        client.assert(response.body.order.totalPrice === "0", "Expected total zero");
+    });
+%}
