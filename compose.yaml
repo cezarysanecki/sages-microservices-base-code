@@ -2,6 +2,16 @@ name: microservices-training-solutions
 services:
   order-db:
     image: postgres:18.6
+    command:
+      [
+        "postgres",
+        "-c",
+        "wal_level=logical",
+        "-c",
+        "max_replication_slots=4",
+        "-c",
+        "max_wal_senders=4",
+      ]
     environment:
       POSTGRES_USER: quarkus
       POSTGRES_PASSWORD: quarkus
@@ -73,3 +83,29 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  debezium:
+    image: quay.io/debezium/connect:3.7.0.Final
+    profiles: [cdc]
+    environment:
+      BOOTSTRAP_SERVERS: kafka:19092
+      GROUP_ID: order-cdc-connect
+      CONFIG_STORAGE_TOPIC: order-cdc-config
+      OFFSET_STORAGE_TOPIC: order-cdc-offset
+      STATUS_STORAGE_TOPIC: order-cdc-status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      OFFSET_FLUSH_INTERVAL_MS: 1000
+    ports: ["${DEBEZIUM_PORT:-8085}:8083"]
+    depends_on:
+      order-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/connectors"]
+      interval: 3s
+      timeout: 3s
+      retries: 60

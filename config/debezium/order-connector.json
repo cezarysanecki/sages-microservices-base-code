@@ -1,0 +1,24 @@
+{
+  "name": "order-cdc",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "order-db",
+    "database.port": "5432",
+    "database.user": "quarkus",
+    "database.password": "quarkus",
+    "database.dbname": "orderdb",
+    "topic.prefix": "orderdb",
+    "plugin.name": "pgoutput",
+    "slot.name": "order_cdc",
+    "publication.name": "order_cdc_publication",
+    "snapshot.mode": "initial",
+    "publication.autocreate.mode": "filtered",
+    "table.include.list": "public.orders,public.order_items",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter.schemas.enable": "false",
+    "decimal.handling.mode": "string"
+  }
+}
