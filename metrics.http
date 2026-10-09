@@ -1,0 +1,12 @@
+@userToken = WKLEJ_TOKEN_KLIENTA_42
+
+### Poprawny odczyt: 200
+GET http://localhost:8082/products/1/price
+Authorization: Bearer {{userToken}}
+
+### Brak produktu: 404, również mierzony czas
+GET http://localhost:8082/products/9223372036854775807/price
+Authorization: Bearer {{userToken}}
+
+### Eksport metryk
+GET http://localhost:8082/q/metrics

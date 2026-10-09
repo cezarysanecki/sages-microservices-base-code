@@ -1,0 +1,17 @@
+groups:
+  - name: product-sli
+    rules:
+      - record: sli:products:availability:ratio5m
+        expr: 1 - (sum(rate(products_lookup_outcomes_total{outcome="error"}[5m])) / clamp_min(sum(rate(products_lookup_outcomes_total[5m])), 0.001))
+      - record: sli:products:latency:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(products_lookup_duration_seconds_bucket[5m])))
+      - alert: ProductAvailabilityLow
+        expr: sli:products:availability:ratio5m < 0.99
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "Product lookup availability below 99%" }
+      - alert: ProductLatencyHigh
+        expr: sli:products:latency:p95_5m > 0.5
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "Product lookup p95 above 500 ms" }

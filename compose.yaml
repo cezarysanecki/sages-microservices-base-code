@@ -155,3 +155,15 @@ services:
       JAVA_OPTS: "-XX:ActiveProcessorCount=2 -Xms256m -Xmx512m"
     volumes: ["./hazelcast.yaml:/opt/hazelcast/hazelcast.yaml:ro"]
     ports: ["5703:5701"]
+
+  prometheus:
+    image: prom/prometheus:v3.15.0
+    profiles: [metrics]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--enable-feature=exemplar-storage"]
+    volumes:
+      [
+        "./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro",
+        "./prometheus/rules.yml:/etc/prometheus/rules.yml:ro",
+      ]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["9090:9090"]
