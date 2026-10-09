@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -116,6 +117,31 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
         }
         items.add(replacement);
         return true;
+    }
+
+    public boolean replacePrices(Map<Long, Price> prices) {
+        if (placed) {
+            return false;
+        }
+        long total = 0;
+        boolean changed = false;
+        for (var item : items) {
+            Price candidate = prices.getOrDefault(item.getProductId(), item.getPrice());
+            if (!candidate.currency().equals(currency())) {
+                candidate = item.getPrice();
+            }
+            total = Math.addExact(total, candidate.multiply(item.getQuantity()).value());
+            changed |= !candidate.equals(item.getPrice());
+        }
+        if (changed) {
+            for (var item : items) {
+                Price candidate = prices.get(item.getProductId());
+                if (candidate != null && candidate.currency().equals(currency())) {
+                    item.setPrice(candidate);
+                }
+            }
+        }
+        return changed;
     }
 
     public boolean removeItem(Long productId) {

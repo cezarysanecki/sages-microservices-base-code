@@ -152,3 +152,6 @@ Content-Type: application/json
 
 ### Kolejne statusy strumienia; completed=true po trzecim
 GET http://localhost:8080/payments/requests/{{paymentRequestId}}
+
+### Update prices of unplaced orders; skipped products retain their previous price
+PUT http://localhost:8080/orders/sync/prices

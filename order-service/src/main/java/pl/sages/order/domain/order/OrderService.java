@@ -5,6 +5,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import pl.sages.order.domain.inventory.InventoryService;
 
@@ -145,6 +146,39 @@ public class OrderService {
                                 inventoryService.updateInventory(
                                         item.getProductId(), item.getQuantity().value()));
     }
+
+    @Transactional
+    public List<OrderProducts> openOrderProducts() {
+        try (var stream = orderRepository.findMany()) {
+            return stream.filter(order -> !order.isPlaced())
+                    .map(
+                            order ->
+                                    new OrderProducts(
+                                            order.getId(),
+                                            order.getItems().stream()
+                                                    .map(OrderItem::getProductId)
+                                                    .distinct()
+                                                    .toList()))
+                    .toList();
+        }
+    }
+
+    @Transactional
+    public boolean replacePrices(OrderId id, Map<Long, Price> prices) {
+        return orderRepository
+                .findOne(id)
+                .map(
+                        order -> {
+                            boolean changed = order.replacePrices(prices);
+                            if (changed) {
+                                applyDiscounts(order);
+                            }
+                            return changed;
+                        })
+                .orElse(false);
+    }
+
+    public record OrderProducts(OrderId orderId, List<Long> productIds) {}
 
     public record FullOrder(Order order, List<OrderItem> items) {}
 }
