@@ -1,0 +1,5 @@
+### Dotychczasowy format: cena jako tekst
+GET http://localhost:8082/v1/products/1
+
+### Nowy format: Money z value i currency
+GET http://localhost:8082/v2/products/1

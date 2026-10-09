@@ -35,3 +35,9 @@ Content-Type: application/json
 ### Old tag: 200 with new representation and new tag
 GET http://localhost:8082/products/1
 If-None-Match: {{productTag}}
+
+### Legacy contract in the migration period
+GET http://localhost:8082/v1/products/1
+
+### New Money representation
+GET http://localhost:8082/v2/products/1
