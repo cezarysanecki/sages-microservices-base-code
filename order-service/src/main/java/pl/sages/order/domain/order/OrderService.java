@@ -7,10 +7,12 @@ import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import pl.sages.order.domain.inventory.InventoryService;
 
 @ApplicationScoped
 @org.jmolecules.ddd.annotation.Service
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class OrderService {
     private final OrderPlacedRecorder placedRecorder;
     private final OrderCreatedPublisher createdPublisher;
@@ -19,27 +21,21 @@ public class OrderService {
     private final Instance<DiscountPolicy> discountPolicies;
     private final InventoryService inventoryService;
 
-    @Inject
-    public OrderService(
-            OrderRepository orderRepository,
-            Instance<DiscountPolicy> discountPolicies,
-            InventoryService inventoryService,
-            OrderItemPublisher publisher,
-            OrderCreatedPublisher createdPublisher,
-            OrderPlacedRecorder placedRecorder) {
-        this.placedRecorder = placedRecorder;
-        this.createdPublisher = createdPublisher;
-        this.publisher = publisher;
-        this.orderRepository = orderRepository;
-        this.discountPolicies = discountPolicies;
-        this.inventoryService = inventoryService;
-    }
-
     @Transactional
     public Optional<FullOrder> fetchFullOrder(OrderId orderId) {
         return orderRepository
                 .findOne(orderId)
                 .map(order -> new FullOrder(order, List.copyOf(order.getItems())));
+    }
+
+    @Transactional
+    public List<FullOrder> fetchOrderByCustomerId(Long customerId) {
+        if (customerId == null || customerId <= 0) {
+            throw new IllegalArgumentException("Customer id must be positive");
+        }
+        return orderRepository.findByCustomerId(customerId).stream()
+                .map(order -> new FullOrder(order, List.copyOf(order.getItems())))
+                .toList();
     }
 
     @Transactional

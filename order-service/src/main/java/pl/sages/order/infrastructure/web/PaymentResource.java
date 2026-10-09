@@ -14,6 +14,7 @@ import jakarta.ws.rs.core.Response;
 import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import pl.sages.order.infrastructure.grpc.payment.GrpcPaymentClient;
 
@@ -21,13 +22,9 @@ import pl.sages.order.infrastructure.grpc.payment.GrpcPaymentClient;
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 @Tag(name = "Payment RPC", description = "Finite gRPC stream demonstration")
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class PaymentResource {
     private final GrpcPaymentClient client;
-
-    @Inject
-    public PaymentResource(GrpcPaymentClient client) {
-        this.client = client;
-    }
 
     @POST
     public Response initiate(PaymentRequestDTO dto) {

@@ -20,7 +20,7 @@ class GatewayTest {
     @Test
     void unknownAndUnavailableAreControlled() {
         RestAssured.get("/gateway/unknown/orders").then().statusCode(404);
-        RestAssured.get("/gateway/product-service/products").then().statusCode(503);
+        RestAssured.get("/gateway/payments-service/payments").then().statusCode(503);
     }
 
     @Test

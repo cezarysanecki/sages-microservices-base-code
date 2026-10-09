@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
@@ -15,15 +16,11 @@ import org.eclipse.microprofile.reactive.messaging.Metadata;
 import pl.sages.order.domain.inventory.InventoryService;
 
 @ApplicationScoped
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 @Slf4j
 public class InventoryRabbitConsumer {
     private final InventoryService inventory;
     private final Map<String, Long> attempts = new ConcurrentHashMap<>();
-
-    @Inject
-    public InventoryRabbitConsumer(InventoryService inventory) {
-        this.inventory = inventory;
-    }
 
     public long attempts(String messageId) {
         return attempts.getOrDefault(messageId, 0L);

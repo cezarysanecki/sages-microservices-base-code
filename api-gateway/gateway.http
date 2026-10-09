@@ -10,3 +10,6 @@ Content-Type: application/json
 
 ### Nieznana trasa
 GET http://localhost:8078/gateway/unlisted/products
+
+### Kompozycja
+GET http://localhost:8078/order-details/1

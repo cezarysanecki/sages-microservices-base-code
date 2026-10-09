@@ -21,6 +21,9 @@ import org.testcontainers.utility.DockerImageName;
 public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
     static final AtomicInteger activeStreams = new AtomicInteger();
     static final AtomicInteger effects = new AtomicInteger();
+    static final AtomicInteger productCalls = new AtomicInteger();
+    static final AtomicInteger productActive = new AtomicInteger();
+    static final AtomicInteger productPeak = new AtomicInteger();
     static int fixturePort;
     private GenericContainer<?> consul;
     private HttpServer fixture;
@@ -38,6 +41,90 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
                     "/",
                     exchange -> {
                         String path = exchange.getRequestURI().getPath();
+                        if (path.startsWith("/orders/customer/")) {
+                            long customer =
+                                    Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+                            int count = customer == 8002 ? 12 : customer == 8005 ? 0 : 2;
+                            java.util.List<java.util.Map<String, Object>> items =
+                                    new java.util.ArrayList<>();
+                            for (int i = 0; i < count; i++) {
+                                items.add(
+                                        Map.of(
+                                                "productId",
+                                                customer == 8001
+                                                        ? 1001L
+                                                        : customer == 8003
+                                                                ? 1997L
+                                                                : customer == 8004
+                                                                        ? 1999L
+                                                                        : 500L + i,
+                                                "quantity",
+                                                Map.of("value", 2),
+                                                "price",
+                                                Map.of(
+                                                        "value",
+                                                        "9007199254740993",
+                                                        "currency",
+                                                        "PLN")));
+                            }
+                            var orders =
+                                    count == 0
+                                            ? java.util.List.of()
+                                            : java.util.List.of(
+                                                    Map.of(
+                                                            "order",
+                                                            Map.of(
+                                                                    "id",
+                                                                    7,
+                                                                    "customerId",
+                                                                    customer,
+                                                                    "orderDate",
+                                                                    "2026-10-08",
+                                                                    "discount",
+                                                                    "10.00",
+                                                                    "subtotalPrice",
+                                                                    "600",
+                                                                    "totalPrice",
+                                                                    "540",
+                                                                    "placed",
+                                                                    false),
+                                                            "items",
+                                                            items));
+                            byte[] data =
+                                    new com.fasterxml.jackson.databind.ObjectMapper()
+                                            .writeValueAsBytes(orders);
+                            exchange.getResponseHeaders().set("Content-Type", "application/json");
+                            exchange.sendResponseHeaders(200, data.length);
+                            exchange.getResponseBody().write(data);
+                            exchange.close();
+                            return;
+                        }
+                        if (path.startsWith("/v1/products/")) {
+                            long id = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+                            productCalls.incrementAndGet();
+                            int active = productActive.incrementAndGet();
+                            productPeak.accumulateAndGet(active, Math::max);
+                            try {
+                                Thread.sleep(id == 1999 ? 2000 : 100);
+                                byte[] data =
+                                        ("{\"id\":"
+                                                        + id
+                                                        + ",\"name\":\"Product "
+                                                        + id
+                                                        + "\",\"price\":\"9007199254740993\",\"currency\":\"PLN\"}")
+                                                .getBytes(StandardCharsets.UTF_8);
+                                exchange.getResponseHeaders()
+                                        .set("Content-Type", "application/json");
+                                exchange.sendResponseHeaders(id == 1997 ? 503 : 200, data.length);
+                                exchange.getResponseBody().write(data);
+                            } catch (InterruptedException interrupted) {
+                                Thread.currentThread().interrupt();
+                            } finally {
+                                productActive.decrementAndGet();
+                                exchange.close();
+                            }
+                            return;
+                        }
                         if (path.equals("/health")) {
                             exchange.sendResponseHeaders(200, 2);
                             exchange.getResponseBody().write("OK".getBytes());
@@ -144,16 +231,33 @@ public class GatewayFixture implements QuarkusTestResourceLifecycleManager {
                     != 200) {
                 throw new IllegalStateException("Registration failed");
             }
+            client.send(
+                    HttpRequest.newBuilder(URI.create(base + "/v1/agent/service/register"))
+                            .PUT(
+                                    HttpRequest.BodyPublishers.ofString(
+                                            payload.replace("fixture", "product-fixture")
+                                                    .replace("order-service", "product-service")))
+                            .build(),
+                    HttpResponse.BodyHandlers.discarding());
             long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
             while (client.send(
-                            HttpRequest.newBuilder(
-                                            URI.create(
-                                                    base
-                                                            + "/v1/health/service/order-service?passing=true"))
-                                    .build(),
-                            HttpResponse.BodyHandlers.ofString())
-                    .body()
-                    .equals("[]")) {
+                                    HttpRequest.newBuilder(
+                                                    URI.create(
+                                                            base
+                                                                    + "/v1/health/service/order-service?passing=true"))
+                                            .build(),
+                                    HttpResponse.BodyHandlers.ofString())
+                            .body()
+                            .equals("[]")
+                    || client.send(
+                                    HttpRequest.newBuilder(
+                                                    URI.create(
+                                                            base
+                                                                    + "/v1/health/service/product-service?passing=true"))
+                                            .build(),
+                                    HttpResponse.BodyHandlers.ofString())
+                            .body()
+                            .equals("[]")) {
                 if (System.nanoTime() > deadline) {
                     throw new IllegalStateException("Consul never marked fixture healthy");
                 }

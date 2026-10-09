@@ -198,4 +198,26 @@ class OrderHttpTest {
                 itemColumns.containsAll(
                         List.of("order_id", "product_id", "quantity", "price", "currency")));
     }
+
+    @Test
+    void customerOrdersUseInitializedItemsAndExactTransportValues() {
+        long customer = 810020;
+        long id =
+                given().contentType("application/json")
+                        .body(Map.of("customerId", customer))
+                        .post("/orders")
+                        .then()
+                        .statusCode(200)
+                        .extract()
+                        .as(Long.class);
+        add(id, 1001, 2, "9007199254740993", "PLN", 200);
+        given().get("/orders/customer/" + customer)
+                .then()
+                .statusCode(200)
+                .body("size()", equalTo(1))
+                .body("[0].order.customerId", equalTo((int) customer))
+                .body("[0].items[0].price.value", equalTo("9007199254740993"));
+        given().get("/orders/customer/810021").then().statusCode(200).body("size()", equalTo(0));
+        given().get("/orders/customer/0").then().statusCode(400);
+    }
 }

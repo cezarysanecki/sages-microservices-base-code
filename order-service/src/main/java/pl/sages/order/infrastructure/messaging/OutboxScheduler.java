@@ -7,18 +7,14 @@ import io.quarkus.scheduler.Scheduler;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+import lombok.RequiredArgsConstructor;
 
 @ApplicationScoped
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class OutboxScheduler {
     private final OutboxProcessor processor;
     private final Scheduler scheduler;
     private volatile boolean ready;
-
-    @Inject
-    public OutboxScheduler(OutboxProcessor processor, Scheduler scheduler) {
-        this.processor = processor;
-        this.scheduler = scheduler;
-    }
 
     // Default observer priority 2500 follows messaging initialization at priority 1000.
     void started(@Observes StartupEvent event) {

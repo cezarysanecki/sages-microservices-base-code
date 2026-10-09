@@ -5,6 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import pl.sages.order.domain.order.OrderCreatedEvent;
 import pl.sages.order.domain.order.OrderCreatedPublisher;
 import pl.sages.order.domain.order.OrderPlacedEvent;
@@ -12,15 +13,10 @@ import pl.sages.order.domain.order.OrderPlacedRecorder;
 import pl.sages.order.infrastructure.persistence.OutboxMessage;
 
 @ApplicationScoped
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class OutboxOrderEvents implements OrderCreatedPublisher, OrderPlacedRecorder {
     private final ObjectMapper json;
     private final EntityManager em;
-
-    @Inject
-    public OutboxOrderEvents(ObjectMapper json, EntityManager em) {
-        this.json = json;
-        this.em = em;
-    }
 
     @Transactional(Transactional.TxType.MANDATORY)
     public void publish(OrderCreatedEvent event) {

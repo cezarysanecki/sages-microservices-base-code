@@ -57,6 +57,10 @@ public class OrderResource {
                 orderService
                         .fetchFullOrder(new OrderId(orderId))
                         .orElseThrow(NotFoundException::new);
+        return toView(full);
+    }
+
+    public static FullOrderView toView(OrderService.FullOrder full) {
         var order = full.order();
         return new FullOrderView(
                 new OrderView(
@@ -68,6 +72,14 @@ public class OrderResource {
                         Long.toString(order.getTotalPrice()),
                         order.isPlaced()),
                 full.items().stream().map(OrderResource::itemView).toList());
+    }
+
+    @GET
+    @Path("/customer/{customerId}")
+    public List<FullOrderView> getCustomerOrders(@PathParam("customerId") Long customerId) {
+        return orderService.fetchOrderByCustomerId(customerId).stream()
+                .map(OrderResource::toView)
+                .toList();
     }
 
     @POST

@@ -3,20 +3,16 @@ package pl.sages.order.domain.order;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.HashMap;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import pl.sages.order.domain.product.ProductCatalog;
 
 @ApplicationScoped
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 @Slf4j
 public class PriceSynchronizationService {
     private final OrderService orders;
     private final ProductCatalog products;
-
-    @Inject
-    public PriceSynchronizationService(OrderService orders, ProductCatalog products) {
-        this.orders = orders;
-        this.products = products;
-    }
 
     public Result sync() {
         var snapshots = orders.openOrderProducts();

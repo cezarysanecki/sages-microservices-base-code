@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import pl.sages.product.domain.product.Product;
@@ -42,16 +43,13 @@ import pl.sages.product.domain.product.ProductCategory;
 @Path("/products")
 @Produces(MediaType.APPLICATION_JSON)
 @Tag(name = "Product", description = "Catalog projection and pagination")
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class ProductResource {
     private final ObjectMapper mapper;
 
-    @Inject
-    public ProductResource(ObjectMapper mapper) {
-        this.mapper = mapper;
-    }
-
     private static final Set<String> ALLOWED =
             Set.of("id", "name", "description", "price", "currency", "category");
+
     private static final List<String> ALL =
             List.of("id", "name", "description", "price", "currency", "category");
 

@@ -7,17 +7,14 @@ import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import pl.sages.payment.domain.payment.BankAuthorizationCommand;
 import pl.sages.payment.domain.payment.Payment;
 
 @ApplicationScoped
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class BankCommandStore {
     private final EntityManager em;
-
-    @Inject
-    public BankCommandStore(EntityManager em) {
-        this.em = em;
-    }
 
     @Transactional
     public List<UUID> pending() {

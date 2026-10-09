@@ -7,20 +7,16 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
+import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
 import pl.sages.payment.domain.payment.PaymentService;
 
 @ApplicationScoped
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class PaymentConsumer {
     private final PaymentService payments;
     private final ConsumptionLog consumption;
-
-    @Inject
-    public PaymentConsumer(PaymentService payments, ConsumptionLog consumption) {
-        this.payments = payments;
-        this.consumption = consumption;
-    }
 
     @Incoming("orders-placed-in")
     @Blocking

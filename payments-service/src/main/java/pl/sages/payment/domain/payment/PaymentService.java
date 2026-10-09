@@ -9,15 +9,12 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 
 @ApplicationScoped
+@RequiredArgsConstructor(onConstructor_ = @Inject)
 public class PaymentService {
     private final EntityManager em;
-
-    @Inject
-    public PaymentService(EntityManager em) {
-        this.em = em;
-    }
 
     @Transactional
     public void register(UUID messageId, long orderId, long amount, String currency) {
