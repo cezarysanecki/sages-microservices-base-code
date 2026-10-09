@@ -159,4 +159,8 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     public long getTotalPrice() {
         return discount.applyTo(getSubtotalPrice());
     }
+
+    public java.util.List<OrderItem> getOrderItems() {
+        return java.util.List.copyOf(items);
+    }
 }

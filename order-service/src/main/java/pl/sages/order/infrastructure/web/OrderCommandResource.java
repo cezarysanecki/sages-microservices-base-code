@@ -4,8 +4,6 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -13,11 +11,16 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import pl.sages.order.domain.order.Discount;
+import pl.sages.order.domain.order.OrderCommandHandler;
 import pl.sages.order.domain.order.OrderId;
-import pl.sages.order.domain.order.OrderItem;
-import pl.sages.order.domain.order.OrderService;
 import pl.sages.order.domain.order.Price;
 import pl.sages.order.domain.order.Quantity;
+import pl.sages.order.domain.order.command.AddOrderItemCommand;
+import pl.sages.order.domain.order.command.ApplyDiscountCommand;
+import pl.sages.order.domain.order.command.CreateOrderCommand;
+import pl.sages.order.domain.order.command.PlaceOrderCommand;
+import pl.sages.order.domain.order.command.RemoveOrderItemCommand;
+import pl.sages.order.infrastructure.query.order.OrderViews.PriceView;
 
 @Path("/orders")
 @Produces(MediaType.APPLICATION_JSON)
@@ -38,49 +41,9 @@ import pl.sages.order.domain.order.Quantity;
                 @Content(
                         mediaType = "application/json",
                         schema = @Schema(implementation = DomainValidationMapper.Error.class)))
-public class OrderResource {
+public class OrderCommandResource {
 
-    private final OrderService orderService;
-
-    @GET
-    @Path("/{orderId}")
-    @Operation(summary = "Read order and its items")
-    @APIResponse(
-            responseCode = "200",
-            description = "Order",
-            content =
-                    @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = FullOrderView.class)))
-    public FullOrderView getOrder(@PathParam("orderId") Long orderId) {
-        var full =
-                orderService
-                        .fetchFullOrder(new OrderId(orderId))
-                        .orElseThrow(NotFoundException::new);
-        return toView(full);
-    }
-
-    public static FullOrderView toView(OrderService.FullOrder full) {
-        var order = full.order();
-        return new FullOrderView(
-                new OrderView(
-                        order.getId().id(),
-                        order.getOrderDate(),
-                        order.getCustomerId(),
-                        order.getDiscount().jsonValue(),
-                        Long.toString(order.getSubtotalPrice()),
-                        Long.toString(order.getTotalPrice()),
-                        order.isPlaced()),
-                full.items().stream().map(OrderResource::itemView).toList());
-    }
-
-    @GET
-    @Path("/customer/{customerId}")
-    public List<FullOrderView> getCustomerOrders(@PathParam("customerId") Long customerId) {
-        return orderService.fetchOrderByCustomerId(customerId).stream()
-                .map(OrderResource::toView)
-                .toList();
-    }
+    private final OrderCommandHandler commands;
 
     @POST
     @Operation(summary = "Create empty order")
@@ -88,7 +51,7 @@ public class OrderResource {
         if (createOrderDTO == null) {
             throw new BadRequestException("Order is required");
         }
-        return orderService.createOrder(createOrderDTO.customerId()).id();
+        return commands.handle(new CreateOrderCommand(createOrderDTO.customerId())).id();
     }
 
     @POST
@@ -98,8 +61,12 @@ public class OrderResource {
         if (itemDTO == null) {
             throw new BadRequestException("Item is required");
         }
-        if (!orderService.addItem(
-                new OrderId(orderId), itemDTO.productId(), itemDTO.quantity(), itemDTO.price())) {
+        if (!commands.handle(
+                new AddOrderItemCommand(
+                        new OrderId(orderId),
+                        itemDTO.productId(),
+                        itemDTO.quantity(),
+                        itemDTO.price()))) {
             throw new NotFoundException();
         }
         return true;
@@ -112,8 +79,9 @@ public class OrderResource {
         if (dto == null) {
             throw new BadRequestException("Discount is required");
         }
-        if (!orderService.applyDiscount(
-                new OrderId(orderId), Discount.of(dto.discountPercentage()))) {
+        if (!commands.handle(
+                new ApplyDiscountCommand(
+                        new OrderId(orderId), Discount.of(dto.discountPercentage())))) {
             throw new NotFoundException();
         }
         return true;
@@ -123,7 +91,7 @@ public class OrderResource {
     @Path("/{orderId}/place")
     @Operation(summary = "Place an order atomically with its outbox event")
     public boolean placeOrder(@PathParam("orderId") Long orderId) {
-        if (!orderService.placeOrder(new OrderId(orderId))) {
+        if (!commands.handle(new PlaceOrderCommand(new OrderId(orderId)))) {
             throw new NotFoundException();
         }
         return true;
@@ -134,35 +102,9 @@ public class OrderResource {
     @Operation(summary = "Remove product from order")
     public boolean removeItemFromOrder(
             @PathParam("orderId") Long orderId, @PathParam("productId") Long productId) {
-        return orderService
-                .removeItem(new OrderId(orderId), productId)
+        return commands.handle(new RemoveOrderItemCommand(new OrderId(orderId), productId))
                 .orElseThrow(NotFoundException::new);
     }
-
-    private static OrderItemView itemView(OrderItem item) {
-        return new OrderItemView(
-                item.getId(),
-                item.getProductId(),
-                item.getQuantity(),
-                new PriceView(Long.toString(item.getPrice().value()), item.getPrice().currency()),
-                Long.toString(item.getTotalPrice()));
-    }
-
-    public record FullOrderView(OrderView order, List<OrderItemView> items) {}
-
-    public record OrderView(
-            Long id,
-            LocalDate orderDate,
-            Long customerId,
-            String discount,
-            String subtotalPrice,
-            String totalPrice,
-            boolean placed) {}
-
-    public record OrderItemView(
-            Long id, Long productId, Quantity quantity, PriceView price, String totalPrice) {}
-
-    public record PriceView(String value, String currency) {}
 
     public record ApplyDiscountDTO(BigDecimal discountPercentage) {
         public ApplyDiscountDTO {

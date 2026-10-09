@@ -1,0 +1,29 @@
+@orderUrl = http://localhost:8080
+
+### Komenda: zapisz identyfikator
+POST {{orderUrl}}/orders
+Content-Type: application/json
+
+{"customerId":42}
+
+> {%
+    client.global.set("cqrsOrderId", response.body);
+%}
+
+### Komenda: pozycja
+POST {{orderUrl}}/orders/{{cqrsOrderId}}/items
+Content-Type: application/json
+
+{"productId":1,"quantity":{"value":2},"price":{"value":"1000","currency":"PLN"}}
+
+### Odczyt bezpośredni: natychmiastowy stan agregatu
+GET {{orderUrl}}/orders/{{cqrsOrderId}}
+
+### Odczyt projekcji: powtarzaj do 200
+GET {{orderUrl}}/order-views/{{cqrsOrderId}}
+
+### Odbuduj tylko projekcję: 202
+POST {{orderUrl}}/order-views/rebuild
+
+### Po zakończeniu odbudowy stan jest taki sam
+GET {{orderUrl}}/order-views/{{cqrsOrderId}}

@@ -1,9 +1,9 @@
 package pl.sages.order.domain.fixture;
 
 import org.jmolecules.ddd.annotation.AggregateRoot;
-import pl.sages.order.infrastructure.web.OrderResource;
+import pl.sages.order.infrastructure.web.OrderCommandResource;
 
 @AggregateRoot
 public class WrongAggregate {
-    private OrderResource adapter;
+    private OrderCommandResource adapter;
 }

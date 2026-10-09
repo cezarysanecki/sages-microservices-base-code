@@ -84,6 +84,6 @@ class ArchitectureTests {
         assertTrue(report.hasViolation());
         String message = report.getFailureReport().toString();
         assertTrue(message.contains("BadDomain"), message);
-        assertTrue(message.contains("OrderResource"), message);
+        assertTrue(message.contains("OrderCommandResource"), message);
     }
 }

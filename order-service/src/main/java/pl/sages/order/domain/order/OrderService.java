@@ -14,6 +14,7 @@ import pl.sages.order.domain.inventory.InventoryService;
 @org.jmolecules.ddd.annotation.Service
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class OrderService {
+    private final OrderChangeRecorder changes;
     private final OrderPlacedRecorder placedRecorder;
     private final OrderCreatedPublisher createdPublisher;
     private final OrderItemPublisher publisher;
@@ -54,6 +55,7 @@ public class OrderService {
                         order.getId().id(),
                         customerId,
                         java.time.Instant.now()));
+        changes.changed(order.getId());
         return order.getId();
     }
 
@@ -72,6 +74,7 @@ public class OrderService {
                                             productId,
                                             quantity,
                                             java.time.Instant.now()));
+                            changes.changed(orderId);
                             return true;
                         })
                 .orElse(false);
@@ -84,7 +87,10 @@ public class OrderService {
                 .map(
                         order -> {
                             boolean removed = order.removeItem(productId);
-                            applyDiscounts(order);
+                            if (removed) {
+                                applyDiscounts(order);
+                                changes.changed(orderId);
+                            }
                             return removed;
                         });
     }
@@ -106,6 +112,7 @@ public class OrderService {
                 .map(
                         order -> {
                             order.applyDiscount(discount);
+                            changes.changed(orderId);
                             return true;
                         })
                 .orElse(false);
@@ -127,6 +134,7 @@ public class OrderService {
                                                 Long.toString(order.getTotalPrice()),
                                                 order.currency(),
                                                 java.time.Instant.now()));
+                                changes.changed(orderId);
                             }
                             return true;
                         })
@@ -168,6 +176,7 @@ public class OrderService {
                             boolean changed = order.replacePrices(prices);
                             if (changed) {
                                 applyDiscounts(order);
+                                changes.changed(id);
                             }
                             return changed;
                         })

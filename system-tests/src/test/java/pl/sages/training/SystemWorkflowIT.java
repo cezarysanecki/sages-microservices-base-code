@@ -40,6 +40,7 @@ class SystemWorkflowIT {
     private static int orderPort;
     private static int paymentPort;
     private static int bankPort;
+    private static Process currentOrder;
 
     private static GenericContainer<?> postgres() {
         return new GenericContainer<>("postgres:18.6")
@@ -85,6 +86,12 @@ class SystemWorkflowIT {
     }
 
     private static void launch(String module, int port, GenericContainer<?> db) throws Exception {
+        launch(module, port, db, true, false);
+    }
+
+    private static void launch(
+            String module, int port, GenericContainer<?> db, boolean initialize, boolean projection)
+            throws Exception {
         Path jar =
                 Path.of("..", module, "target", "quarkus-app", "quarkus-run.jar")
                         .toAbsolutePath()
@@ -100,6 +107,9 @@ class SystemWorkflowIT {
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                                 "-Dquarkus.http.port=" + port,
                                 "-Dquarkus.http.host=127.0.0.1",
+                                "-Dquarkus.hibernate-orm.schema-management.strategy="
+                                        + (initialize ? "drop-and-create" : "none"),
+                                "-Dorder.projection.enabled=" + projection,
                                 "-Dbank.base-url=http://127.0.0.1:" + bankPort,
                                 "-Dbank.enabled=true",
                                 "-Dquarkus.datasource.jdbc.url=" + jdbc(db),
@@ -110,11 +120,15 @@ class SystemWorkflowIT {
                                 "-Drabbitmq-port=" + rabbit.getMappedPort(5672),
                                 "-jar",
                                 jar.toString()));
-        processes.add(
+        Process process =
                 new ProcessBuilder(args)
                         .redirectErrorStream(true)
-                        .redirectOutput(log.toFile())
-                        .start());
+                        .redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()))
+                        .start();
+        processes.add(process);
+        if (module.equals("order-service")) {
+            currentOrder = process;
+        }
     }
 
     @AfterAll
@@ -213,6 +227,34 @@ class SystemWorkflowIT {
                 JSON.readTree(get(paymentPort, "/payments/order/" + order).body())
                         .path("status")
                         .asText());
+    }
+
+    @Test
+    void projectionJobsSurviveActualOrderProcessRestart() throws Exception {
+        // Each launch below explicitly preserves the schema and existing authoritative data.
+        currentOrder.destroy();
+        assertTrue(currentOrder.waitFor(10, TimeUnit.SECONDS));
+        launch("order-service", orderPort, orderDb, false, false);
+        awaitStatus(orderPort, "/orders/9223372036854775807", 404, Duration.ofSeconds(45));
+        long id = createAndFillOrder();
+        assertEquals(404, get(orderPort, "/order-views/" + id).statusCode());
+        JsonNode expected = JSON.readTree(get(orderPort, "/orders/" + id).body());
+        try (var connection = DriverManager.getConnection(jdbc(orderDb), "quarkus", "quarkus");
+                var statement =
+                        connection.prepareStatement(
+                                "select count(*) from order_projection_job where order_id=?")) {
+            statement.setLong(1, id);
+            try (var rows = statement.executeQuery()) {
+                rows.next();
+                assertEquals(1, rows.getInt(1));
+            }
+        }
+        currentOrder.destroyForcibly();
+        assertTrue(currentOrder.waitFor(10, TimeUnit.SECONDS));
+        launch("order-service", orderPort, orderDb, false, true);
+        var rebuilt = awaitStatus(orderPort, "/order-views/" + id, 200, Duration.ofSeconds(45));
+        assertEquals(expected, JSON.readTree(rebuilt.body()));
+        assertEquals(expected, JSON.readTree(get(orderPort, "/orders/" + id).body()));
     }
 
     private static long createAndFillOrder() throws Exception {

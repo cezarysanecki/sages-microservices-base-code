@@ -49,7 +49,6 @@ public class ProductResource {
 
     private static final Set<String> ALLOWED =
             Set.of("id", "name", "description", "price", "currency", "category");
-
     private static final List<String> ALL =
             List.of("id", "name", "description", "price", "currency", "category");
 

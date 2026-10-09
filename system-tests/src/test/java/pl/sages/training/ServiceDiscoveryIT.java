@@ -103,6 +103,53 @@ class ServiceDiscoveryIT {
                     selected.add(response.headers().firstValue("X-Product-Instance").orElseThrow());
                 }
                 assertEquals(new HashSet<>(List.of("product-1", "product-2")), selected);
+                App gateway = launchGateway(consul);
+                apps.add(gateway);
+                awaitHealthy(gateway);
+                String gatewayBase = "http://127.0.0.1:" + gateway.port;
+                var created =
+                        post(
+                                gatewayBase + "/gateway/order-service/orders",
+                                "{\"customerId\":210018}");
+                assertEquals(200, created.statusCode(), created.body());
+                long createdId = JSON.readTree(created.body()).asLong();
+                assertEquals(
+                        200,
+                        post(
+                                        gatewayBase
+                                                + "/gateway/order-service/orders/"
+                                                + createdId
+                                                + "/items",
+                                        "{\"productId\":"
+                                                + id
+                                                + ",\"quantity\":{\"value\":2},\"price\":{\"value\":\"9007199254740993\",\"currency\":\"PLN\"}}")
+                                .statusCode());
+                var composite = get(gatewayBase + "/order-details/210018");
+                assertEquals(200, composite.statusCode(), composite.body());
+                JsonNode composition = JSON.readTree(composite.body());
+                assertFalse(composition.path("partial").asBoolean());
+                assertEquals(
+                        createdId,
+                        composition.path("orders").get(0).path("order").path("id").asLong());
+                assertEquals(
+                        "9007199254740993",
+                        composition
+                                .path("orders")
+                                .get(0)
+                                .path("items")
+                                .get(0)
+                                .path("price")
+                                .path("value")
+                                .asText());
+                assertEquals(
+                        id,
+                        composition
+                                .path("orders")
+                                .get(0)
+                                .path("products")
+                                .get(0)
+                                .path("productId")
+                                .asLong());
                 first.process.destroyForcibly();
                 assertTrue(first.process.waitFor(10, TimeUnit.SECONDS));
                 awaitRegistry(consulUrl, "product-service", 1);
@@ -240,6 +287,41 @@ class ServiceDiscoveryIT {
                         .redirectOutput(Path.of("target", id + "-discovery.log").toFile())
                         .start();
         return new App(id, port, process);
+    }
+
+    private static App launchGateway(GenericContainer<?> consul) throws Exception {
+        int port;
+        try (var socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        Path jar =
+                Path.of("..", "api-gateway", "target", "quarkus-app", "quarkus-run.jar")
+                        .toAbsolutePath()
+                        .normalize();
+        Process process =
+                new ProcessBuilder(
+                                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                                "-Dquarkus.http.port=" + port,
+                                "-Dquarkus.rest-client.consul-service-discovery.url=http://"
+                                        + consul.getHost()
+                                        + ":"
+                                        + consul.getMappedPort(8500),
+                                "-jar",
+                                jar.toString())
+                        .redirectErrorStream(true)
+                        .redirectOutput(Path.of("target", "gateway-discovery.log").toFile())
+                        .start();
+        return new App("gateway", port, process);
+    }
+
+    private static HttpResponse<String> post(String url, String body) throws Exception {
+        return HTTP.send(
+                HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(5))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     private static HttpResponse<String> get(String url) throws Exception {

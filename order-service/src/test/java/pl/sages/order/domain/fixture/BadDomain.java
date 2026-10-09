@@ -1,7 +1,7 @@
 package pl.sages.order.domain.fixture;
 
-import pl.sages.order.infrastructure.web.OrderResource;
+import pl.sages.order.infrastructure.web.OrderCommandResource;
 
 public class BadDomain {
-    private OrderResource restAdapter;
+    private OrderCommandResource restAdapter;
 }
