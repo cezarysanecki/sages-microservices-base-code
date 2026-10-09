@@ -130,3 +130,28 @@ services:
       interval: 2s
       timeout: 2s
       retries: 30
+
+  hz-1:
+    image: hazelcast/hazelcast:5.7.0
+    profiles: [hazelcast]
+    environment:
+      HAZELCAST_CONFIG: hazelcast.yaml
+      JAVA_OPTS: "-XX:ActiveProcessorCount=2 -Xms256m -Xmx512m"
+    volumes: ["./hazelcast.yaml:/opt/hazelcast/hazelcast.yaml:ro"]
+    ports: ["5701:5701"]
+  hz-2:
+    image: hazelcast/hazelcast:5.7.0
+    profiles: [hazelcast]
+    environment:
+      HAZELCAST_CONFIG: hazelcast.yaml
+      JAVA_OPTS: "-XX:ActiveProcessorCount=2 -Xms256m -Xmx512m"
+    volumes: ["./hazelcast.yaml:/opt/hazelcast/hazelcast.yaml:ro"]
+    ports: ["5702:5701"]
+  hz-3:
+    image: hazelcast/hazelcast:5.7.0
+    profiles: [hazelcast]
+    environment:
+      HAZELCAST_CONFIG: hazelcast.yaml
+      JAVA_OPTS: "-XX:ActiveProcessorCount=2 -Xms256m -Xmx512m"
+    volumes: ["./hazelcast.yaml:/opt/hazelcast/hazelcast.yaml:ro"]
+    ports: ["5703:5701"]

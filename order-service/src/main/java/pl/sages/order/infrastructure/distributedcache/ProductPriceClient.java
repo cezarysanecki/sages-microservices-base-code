@@ -1,0 +1,14 @@
+package pl.sages.order.infrastructure.distributedcache;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+
+@Path("/products")
+@RegisterRestClient(configKey = "product-price-api")
+public interface ProductPriceClient {
+    @GET
+    @Path("/{id}/price")
+    MoneySnapshot get(@PathParam("id") long id);
+}

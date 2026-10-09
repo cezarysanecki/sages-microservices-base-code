@@ -39,6 +39,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import pl.sages.product.domain.product.Product;
 import pl.sages.product.domain.product.ProductCategory;
+import pl.sages.product.infrastructure.distributedcache.PriceInvalidation;
 
 @Path("/products")
 @Produces(MediaType.APPLICATION_JSON)
@@ -46,6 +47,7 @@ import pl.sages.product.domain.product.ProductCategory;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public class ProductResource {
     private final ObjectMapper mapper;
+    private final PriceInvalidation invalidation;
 
     private static final Set<String> ALLOWED =
             Set.of("id", "name", "description", "price", "currency", "category");
@@ -156,6 +158,7 @@ public class ProductResource {
         p.setPrice(price);
         p.setCurrency(input.currency());
         p.setCategory(input.category());
+        invalidation.afterCommit(id);
         return Response.noContent().build();
     }
 

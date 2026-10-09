@@ -33,7 +33,8 @@ public class AuthorizationFilter implements ContainerRequestFilter {
         }
         if (path.startsWith("payments")
                 || path.equals("orders/sync/prices")
-                || path.equals("order-views/rebuild")) {
+                || path.equals("order-views/rebuild")
+                || path.startsWith("distributed-cache/")) {
             access.role("ADMIN");
             return;
         }

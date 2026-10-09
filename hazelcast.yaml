@@ -1,0 +1,26 @@
+hazelcast:
+  cluster-name: microservices-training
+  properties:
+    hazelcast.heartbeat.interval.seconds: 1
+    hazelcast.max.no.heartbeat.seconds: 5
+  network:
+    join:
+      multicast:
+        enabled: false
+      tcp-ip:
+        enabled: true
+        member-list: [hz-1, hz-2, hz-3]
+  split-brain-protection:
+    cache-majority:
+      enabled: true
+      minimum-cluster-size: 2
+      protect-on: READ_WRITE
+  map:
+    product-prices:
+      backup-count: 1
+      split-brain-protection-ref: cache-majority
+      time-to-live-seconds: 60
+      eviction:
+        eviction-policy: LRU
+        max-size-policy: PER_NODE
+        size: 10000
