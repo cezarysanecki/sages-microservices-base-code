@@ -531,6 +531,7 @@ class AuthIT {
                                 Path.of(System.getProperty("java.home"), "bin", "java")
                                         .toString()));
         command.addAll(settings);
+        command.add("-Dquarkus.otel.sdk.disabled=true");
         command.add("-jar");
         command.add(
                 Path.of(

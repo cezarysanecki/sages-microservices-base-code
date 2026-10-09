@@ -9,10 +9,12 @@ import java.util.concurrent.atomic.LongAdder;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import pl.sages.product.application.FindProduct;
 import pl.sages.product.infrastructure.metrics.ProductLookupMetrics;
+import pl.sages.product.infrastructure.telemetry.TracedProductCache;
 
 @ApplicationScoped
 public class ProductPrices {
     private final HazelcastPrices cache;
+    private final TracedProductCache tracedCache;
     private final FindProduct products;
     private final ProductLookupMetrics metrics;
     private final int delay;
@@ -22,11 +24,13 @@ public class ProductPrices {
             HazelcastPrices cache,
             FindProduct products,
             ProductLookupMetrics metrics,
+            TracedProductCache tracedCache,
             @ConfigProperty(name = "training.price.source-delay-ms", defaultValue = "0")
                     int delay) {
         this.cache = cache;
         this.products = products;
         this.metrics = metrics;
+        this.tracedCache = tracedCache;
         this.delay = delay;
     }
 
@@ -37,7 +41,7 @@ public class ProductPrices {
     }
 
     private MoneySnapshot lookup(long id) {
-        var cached = metrics.source("cache", () -> cache.get(id));
+        var cached = metrics.source("cache", () -> tracedCache.find(id));
         if (cached.isPresent()) {
             metrics.cache("hit");
             return cached.get();

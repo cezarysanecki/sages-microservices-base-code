@@ -146,6 +146,7 @@ class GatewayHttp2IT {
                                         + RegressionSecurity.publicKeyLocation(),
                                 "-Dquarkus.http.port=" + port));
         command.addAll(settings);
+        command.add("-Dquarkus.otel.sdk.disabled=true");
         command.add("-jar");
         command.add(
                 Path.of("..", module, "target", "quarkus-app", "quarkus-run.jar")

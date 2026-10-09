@@ -1,0 +1,19 @@
+services:
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.21.0
+    ports: ["127.0.0.1:16686:16686"]
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    command: ["--config=/etc/otelcol-contrib/collector.yaml"]
+    volumes: ["./otel/collector.yaml:/etc/otelcol-contrib/collector.yaml:ro"]
+    depends_on: [jaeger]
+    ports:
+      ["127.0.0.1:4317:4317", "127.0.0.1:4318:4318", "127.0.0.1:8889:8889", "127.0.0.1:13133:13133"]
+  prometheus-otel:
+    image: prom/prometheus:v3.15.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--enable-feature=exemplar-storage"]
+    volumes:
+      - ./otel/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./otel/rules.yml:/etc/prometheus/rules.yml:ro
+    ports: ["127.0.0.1:9091:9090"]
+    depends_on: [otel-collector]

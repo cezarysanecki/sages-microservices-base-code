@@ -181,6 +181,7 @@ class KafkaLoadBalancingIT {
                         "-Dmp.messaging.incoming.orders-placed-in.client.id=" + id,
                         "-Dmp.messaging.incoming.orders-placed-in.session.timeout.ms=6000",
                         "-Dmp.messaging.incoming.orders-placed-in.heartbeat.interval.ms=2000",
+                        "-Dquarkus.otel.sdk.disabled=true",
                         "-jar",
                         jar.toString());
         var process =

@@ -121,6 +121,7 @@ class SystemWorkflowIT {
                                 "-Dquarkus.grpc.clients.PaymentService.port=" + paymentPort,
                                 "-Drabbitmq-host=" + rabbit.getHost(),
                                 "-Drabbitmq-port=" + rabbit.getMappedPort(5672),
+                                "-Dquarkus.otel.sdk.disabled=true",
                                 "-jar",
                                 jar.toString()));
         Process process =

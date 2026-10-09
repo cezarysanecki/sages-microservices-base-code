@@ -91,6 +91,7 @@ class PactBrokerIT {
                                             + RegressionSecurity.publicKeyLocation(),
                                     "-Dproducts.seed.count=5",
                                     "-Dquarkus.datasource.jdbc.url=" + jdbc,
+                                    "-Dquarkus.otel.sdk.disabled=true",
                                     "-jar",
                                     root.resolve(
                                                     "product-service/target/quarkus-app/quarkus-run.jar")
@@ -176,6 +177,7 @@ class PactBrokerIT {
                                         "-Drabbitmq-port=" + rabbit.getMappedPort(5672),
                                         "-Dquarkus.rest-client.product-api.url=http://localhost:"
                                                 + port,
+                                        "-Dquarkus.otel.sdk.disabled=true",
                                         "-jar",
                                         root.resolve(
                                                         "order-service/target/quarkus-app/quarkus-run.jar")

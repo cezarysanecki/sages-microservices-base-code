@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hazelcast.config.Config;
 import com.hazelcast.core.Hazelcast;
+import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
 
@@ -35,6 +37,8 @@ class MetricsIT {
     private static final HttpClient HTTP =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
     private final List<Process> processes = new ArrayList<>();
+    private String otlp;
+    private String exported;
 
     @Test
     void actualPriceFlowExportsBoundedHistogramsTwoReplicasAndPrometheusAlertFiresAndResolves()
@@ -67,28 +71,42 @@ class MetricsIT {
         // Production five-minute windows and one-minute hold are separately tested by promtool.
         Files.writeString(
                 rules,
-                Files.readString(Path.of("..", "prometheus", "rules.yml"))
+                Files.readString(Path.of("..", "otel", "rules.yml"))
                         .replace("[5m]", "[20s]")
                         .replace("for: 1m", "for: 3s"));
         Files.writeString(
                 prometheus,
-                "global:\n"
-                        + "  scrape_interval: 1s\n"
-                        + "  evaluation_interval: 1s\n"
-                        + "scrape_configs:\n"
-                        + "  - job_name: product-service\n"
-                        + "    metrics_path: /q/metrics\n"
-                        + "    static_configs:\n"
-                        + "      - targets: ["
-                        + host
-                        + ":"
-                        + a
-                        + ", "
-                        + host
-                        + ":"
-                        + b
-                        + "]\nrule_files: [/etc/prometheus/rules.yml]\n");
-        try (var db =
+                """
+                global:
+                  scrape_interval: 1s
+                  evaluation_interval: 1s
+                scrape_configs:
+                  - job_name: otel-collector
+                    scrape_protocols: [OpenMetricsText1.0.0]
+                    honor_labels: true
+                    static_configs:
+                      - targets: [otel-collector:8889]
+                rule_files: [/etc/prometheus/rules.yml]
+                """);
+        try (var network = Network.newNetwork();
+                var jaeger =
+                        new GenericContainer<>("cr.jaegertracing.io/jaegertracing/jaeger:2.21.0")
+                                .withNetwork(network)
+                                .withNetworkAliases("jaeger")
+                                .withExposedPorts(16686)
+                                .waitingFor(Wait.forHttp("/"));
+                var collector =
+                        new GenericContainer<>("otel/opentelemetry-collector-contrib:0.162.0")
+                                .withNetwork(network)
+                                .withNetworkAliases("otel-collector")
+                                .withExposedPorts(4317, 8889, 13133)
+                                .withCopyFileToContainer(
+                                        MountableFile.forHostPath(
+                                                Path.of("..", "otel", "collector.yaml")),
+                                        "/conf/collector.yaml")
+                                .withCommand("--config=/conf/collector.yaml")
+                                .waitingFor(Wait.forHttp("/").forPort(13133));
+                var db =
                         new GenericContainer<>("postgres:18.6")
                                 .withExposedPorts(5432)
                                 .withEnv("POSTGRES_DB", "workshop")
@@ -96,6 +114,7 @@ class MetricsIT {
                                 .withEnv("POSTGRES_PASSWORD", "quarkus");
                 var prom =
                         new GenericContainer<>("prom/prometheus:v3.15.0")
+                                .withNetwork(network)
                                 .withExposedPorts(9090)
                                 .withCopyFileToContainer(
                                         MountableFile.forHostPath(prometheus),
@@ -104,6 +123,15 @@ class MetricsIT {
                                         MountableFile.forHostPath(rules),
                                         "/etc/prometheus/rules.yml")
                                 .waitingFor(Wait.forHttp("/-/ready"))) {
+            jaeger.start();
+            collector.start();
+            otlp = "http://" + collector.getHost() + ":" + collector.getMappedPort(4317);
+            exported =
+                    "http://"
+                            + collector.getHost()
+                            + ":"
+                            + collector.getMappedPort(8889)
+                            + "/metrics";
             db.start();
             launch("a", a, db, true, hzPort, cluster);
             launch("b", b, db, false, hzPort, cluster);
@@ -112,40 +140,34 @@ class MetricsIT {
             assertEquals(200, get(base(a) + "/products/1/price").statusCode());
             assertEquals(200, get(base(b) + "/products/1/price").statusCode());
             assertEquals(404, get(base(a) + "/products/999999/price").statusCode());
-            var beforeA = get(base(a) + "/q/metrics");
-            var beforeB = get(base(b) + "/q/metrics");
-            assertEquals(200, beforeA.statusCode());
-            assertEquals(200, beforeB.statusCode());
-            assertEquals(
-                    1,
-                    metric(
-                            beforeA.body(),
-                            "products_lookup_outcomes_total",
-                            "outcome=\"success\""));
-            assertEquals(
-                    1,
-                    metric(
-                            beforeA.body(),
-                            "products_lookup_outcomes_total",
-                            "outcome=\"not_found\""));
-            assertEquals(
-                    0,
-                    metric(beforeA.body(), "products_lookup_outcomes_total", "outcome=\"error\""));
-            assertEquals(
-                    1, metric(beforeB.body(), "products_cache_requests_total", "result=\"hit\""));
-            assertEquals(
-                    2, metric(beforeA.body(), "products_cache_requests_total", "result=\"miss\""));
-            assertEquals(2, metric(beforeA.body(), "products_lookup_duration_seconds_count", ""));
-            assertTrue(beforeA.body().contains("products_lookup_duration_seconds_bucket"));
-            assertTrue(beforeA.body().contains("products_lookup_calls_total"));
-            for (String line :
-                    beforeA.body().lines().filter(l -> l.startsWith("products_")).toList()) {
+            await(
+                    () ->
+                            metric(
+                                                    get(exported).body(),
+                                                    "products_lookup_outcomes_total",
+                                                    "outcome=\"success\"")
+                                            == 2
+                                    && metric(
+                                                    get(exported).body(),
+                                                    "products_lookup_outcomes_total",
+                                                    "outcome=\"not_found\"")
+                                            == 1,
+                    Duration.ofSeconds(20));
+            String metrics = get(exported).body();
+            assertEquals(0, metric(metrics, "products_lookup_outcomes_total", "outcome=\"error\""));
+            assertEquals(1, metric(metrics, "products_cache_requests_total", "result=\"hit\""));
+            assertEquals(2, metric(metrics, "products_cache_requests_total", "result=\"miss\""));
+            assertEquals(3, metric(metrics, "products_lookup_duration_milliseconds_count", ""));
+            assertTrue(metrics.contains("products_lookup_duration_milliseconds_bucket"));
+            assertTrue(metrics.contains("products_lookup_calls_total"));
+            assertTrue(metrics.contains("instance=\"metrics-a\""));
+            assertTrue(metrics.contains("instance=\"metrics-b\""));
+            for (String line : metrics.lines().filter(l -> l.startsWith("products_")).toList()) {
                 assertFalse(line.contains("productId"));
                 assertFalse(line.contains("customerId"));
                 assertFalse(line.contains("/products/1"));
             }
-            Files.writeString(dir.resolve("raw-a.prom"), beforeA.body());
-            Files.writeString(dir.resolve("raw-b.prom"), beforeB.body());
+            Files.writeString(dir.resolve("raw-collector.prom"), metrics);
             prom.start();
             String server = "http://" + prom.getHost() + ":" + prom.getMappedPort(9090);
             await(
@@ -154,7 +176,7 @@ class MetricsIT {
                                 JSON.readTree(get(server + "/api/v1/targets").body())
                                         .path("data")
                                         .path("activeTargets");
-                        return targets.size() == 2
+                        return targets.size() == 1
                                 && targets.findValuesAsText("health").stream()
                                         .allMatch("up"::equals);
                     },
@@ -179,17 +201,11 @@ class MetricsIT {
                                 });
                 try {
                     await(
-                            () -> value(server, "sli:products:availability:ratio5m") == 1.0,
+                            () ->
+                                    value(server, "sli:products:availability:ratio5m") == 1.0
+                                            && Double.isFinite(
+                                                    value(server, "sli:products:latency:p95_5m")),
                             Duration.ofSeconds(15));
-                    Files.writeString(
-                            dir.resolve("initial-latency.json"),
-                            query(server, "sli:products:latency:p95_5m").toPrettyString());
-                    await(
-                            () -> Double.isFinite(value(server, "sli:products:latency:p95_5m")),
-                            Duration.ofSeconds(15));
-                    Files.writeString(
-                            dir.resolve("latency.json"),
-                            query(server, "sli:products:latency:p95_5m").toPrettyString());
                     cache.put(1L, "invalid-json");
                     await(() -> firing(server), Duration.ofSeconds(20));
                     Files.writeString(
@@ -208,7 +224,7 @@ class MetricsIT {
                             query(server, "sli:products:availability:ratio5m").toPrettyString());
                     assertTrue(
                             metric(
-                                            get(base(a) + "/q/metrics").body(),
+                                            get(exported).body(),
                                             "products_lookup_outcomes_total",
                                             "outcome=\"error\"")
                                     > 0);
@@ -220,10 +236,10 @@ class MetricsIT {
             Files.writeString(
                     dir.resolve("evidence.txt"),
                     "PASS: actual Product flow; hit/miss; 404 excluded from technical errors;"
-                        + " whole-operation histogram; finite labels; two healthy Prometheus"
-                        + " targets; actual FIRING -> inactive after backend recovery. Integration"
-                        + " windows 20 s / hold 3 s; production 5 m / hold 1 m separately validated"
-                        + " by promtool.\n");
+                        + " whole-operation histogram; finite labels; two application instances"
+                        + " through one healthy Collector target; actual FIRING -> inactive after"
+                        + " backend recovery. Integration windows 20 s / hold 3 s; production 5 m /"
+                        + " hold 1 m separately validated by promtool.\n");
         } finally {
             for (var p : processes) {
                 p.destroy();
@@ -248,6 +264,10 @@ class MetricsIT {
                         List.of(
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                                 "-Dtraining.auth.enabled=false",
+                                "-Dquarkus.otel.exporter.otlp.endpoint=" + otlp,
+                                "-Dquarkus.otel.metric.export.interval=1s",
+                                "-Dquarkus.otel.resource.attributes=service.instance.id=metrics-"
+                                        + name,
                                 "-Dmp.jwt.verify.publickey.location="
                                         + RegressionSecurity.publicKeyLocation(),
                                 "-Dquarkus.http.port=" + port,
@@ -283,7 +303,7 @@ class MetricsIT {
                             "Inspect target/metrics logs");
                     try {
                         return get(base(port) + "/q/health/ready").statusCode() == 200;
-                    } catch (java.io.IOException absent) {
+                    } catch (IOException absent) {
                         return false;
                     }
                 },
@@ -294,7 +314,15 @@ class MetricsIT {
         return text.lines()
                 .filter(l -> l.startsWith(name + "{") || l.startsWith(name + " "))
                 .filter(l -> l.contains(labels))
-                .mapToDouble(l -> Double.parseDouble(l.substring(l.lastIndexOf(' ') + 1)))
+                .mapToDouble(
+                        l ->
+                                Double.parseDouble(
+                                        l.substring(
+                                                        l.contains("}")
+                                                                ? l.indexOf('}') + 1
+                                                                : l.indexOf(' '))
+                                                .trim()
+                                                .split("\\s+")[0]))
                 .sum();
     }
 

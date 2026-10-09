@@ -1,0 +1,16 @@
+@userToken = WKLEJ_TOKEN_KLIENTA_42
+@traceId = WKLEJ_TRACE_ID_Z_JAEGERA
+
+### Rzeczywiste żądanie przez trzy usługi
+GET http://localhost:8078/gateway/order-service/orders/price-preview/1
+Authorization: Bearer {{userToken}}
+X-Correlation-ID: telemetry-demo
+
+### Gotowość Collectora
+GET http://localhost:13133/
+
+### Metryki eksportowane przez Collector
+GET http://localhost:8889/metrics
+
+### Logi należące do wybranego śladu
+GET http://localhost:9200/logs-microservices/_search?q=trace.id:{{traceId}}

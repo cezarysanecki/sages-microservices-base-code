@@ -433,6 +433,7 @@ class HazelcastIT {
                                 "-Drabbitmq-host=" + rabbit.getHost(),
                                 "-Drabbitmq-port=" + rabbit.getMappedPort(5672)));
         args.addAll(extra);
+        args.add("-Dquarkus.otel.sdk.disabled=true");
         args.add("-jar");
         args.add(
                 Path.of("..", module, "target", "quarkus-app", "quarkus-run.jar")

@@ -1,0 +1,70 @@
+rule_files: [/etc/prometheus/rules.yml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'products_lookup_outcomes_total{outcome="success",instance="one"}'
+        values: "0+5x240"
+      - series: 'products_lookup_outcomes_total{outcome="not_found",instance="two"}'
+        values: "0+5x240"
+      - series: 'products_lookup_outcomes_total{outcome="error",instance="one"}'
+        values: "0+5x24 120+0x216"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: ProductAvailabilityLow
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ProductAvailabilityLow
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "Product lookup availability below 99%" }
+      - eval_time: 8m
+        alertname: ProductAvailabilityLow
+        exp_alerts: []
+  - interval: 5s
+    input_series:
+      - series: 'products_lookup_outcomes_total{outcome="success"}'
+        values: "0+1x120"
+      - series: 'products_lookup_outcomes_total{outcome="not_found"}'
+        values: "0+100x120"
+      - series: 'products_lookup_outcomes_total{outcome="error"}'
+        values: "0+0x120"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ProductAvailabilityLow
+        exp_alerts: []
+    promql_expr_test:
+      - expr: sli:products:availability:ratio5m
+        eval_time: 5m
+        exp_samples:
+          - labels: "sli:products:availability:ratio5m"
+            value: 1
+  - interval: 5s
+    input_series:
+      - series: 'products_lookup_duration_milliseconds_bucket{le="500",instance="one"}'
+        values: "0+95x120"
+      - series: 'products_lookup_duration_milliseconds_bucket{le="1000",instance="one"}'
+        values: "0+100x120"
+      - series: 'products_lookup_duration_milliseconds_bucket{le="+Inf",instance="one"}'
+        values: "0+100x120"
+      - series: 'products_lookup_duration_milliseconds_bucket{le="500",instance="two"}'
+        values: "0+0x120"
+      - series: 'products_lookup_duration_milliseconds_bucket{le="1000",instance="two"}'
+        values: "0+100x120"
+      - series: 'products_lookup_duration_milliseconds_bucket{le="+Inf",instance="two"}'
+        values: "0+100x120"
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: ProductLatencyHigh
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: ProductLatencyHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "Product lookup p95 above 500 ms" }
+    promql_expr_test:
+      - expr: sli:products:latency:p95_5m
+        eval_time: 5m
+        exp_samples:
+          - labels: "sli:products:latency:p95_5m"
+            value: 0.9523809523809524

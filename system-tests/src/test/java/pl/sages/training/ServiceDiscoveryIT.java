@@ -297,6 +297,7 @@ class ServiceDiscoveryIT {
                                 "-Dkafka.bootstrap.servers=" + kafka.getBootstrapServers(),
                                 "-Drabbitmq-host=" + rabbit.getHost(),
                                 "-Drabbitmq-port=" + rabbit.getMappedPort(5672),
+                                "-Dquarkus.otel.sdk.disabled=true",
                                 "-jar",
                                 jar.toString()));
         if (module.equals("order-service")) {
@@ -349,6 +350,7 @@ class ServiceDiscoveryIT {
                                         + ":"
                                         + redis.getMappedPort(6379),
                                 "-Dproduct.cache.enabled=true",
+                                "-Dquarkus.otel.sdk.disabled=true",
                                 "-jar",
                                 jar.toString())
                         .redirectErrorStream(true)

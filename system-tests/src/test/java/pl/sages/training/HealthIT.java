@@ -88,6 +88,7 @@ class HealthIT {
                                     "-Dservice.registration.enabled=true",
                                     "-Dservice.registration.host=" + host,
                                     "-Dservice.registration.consul-url=" + consulUrl,
+                                    "-Dquarkus.otel.sdk.disabled=true",
                                     "-jar",
                                     Path.of(
                                                     "..",

@@ -239,6 +239,7 @@ class RateLimitIT {
                                         + redis.getHost()
                                         + ":"
                                         + redis.getMappedPort(6379),
+                                "-Dquarkus.otel.sdk.disabled=true",
                                 "-jar",
                                 Path.of(
                                                 "..",

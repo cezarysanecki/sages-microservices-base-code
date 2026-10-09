@@ -21,7 +21,7 @@ class LoggingIT {
     void correlatedApplicationsHaveSchemaRolloverDashboardsAndBoundedOutageBehavior()
             throws Exception {
         try (var stack = new ObservabilityStack("logging")) {
-            stack.startApps(List.of());
+            stack.startApps(List.of("-Dquarkus.otel.sdk.disabled=true"));
             assertStatus(200, stack.flow("flow-35"));
             await(() -> hasAllServices(stack, "correlation.id", "flow-35"), Duration.ofSeconds(30));
             var hits = stack.hits("correlation.id", "flow-35");

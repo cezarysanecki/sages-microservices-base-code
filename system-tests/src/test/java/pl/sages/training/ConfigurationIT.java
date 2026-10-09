@@ -363,6 +363,7 @@ class ConfigurationIT {
         args.addAll(extras);
         args.addAll(
                 List.of(
+                        "-Dquarkus.otel.sdk.disabled=true",
                         "-jar",
                         Path.of("..", "order-service", "target", "quarkus-app", "quarkus-run.jar")
                                 .toAbsolutePath()
