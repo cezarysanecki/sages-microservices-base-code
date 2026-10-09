@@ -97,7 +97,7 @@ public class OrderService {
                 .forEach(
                         item ->
                                 inventoryService.updateInventory(
-                                        item.getProductId(), item.getQuantity()));
+                                        item.getProductId(), item.getQuantity().value()));
     }
 
     public record FullOrder(Order order, List<OrderItem> items) {}
