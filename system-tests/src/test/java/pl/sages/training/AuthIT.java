@@ -240,6 +240,17 @@ class AuthIT {
                                 null));
                 assertStatus(403, send(base("product-service") + "/saga/commands", "{}", alice));
                 assertStatus(403, send(base("payments-service") + "/saga/commands", "{}", alice));
+                assertStatus(401, send(order + "/v2/orders", "{\"customerId\":42}", null));
+                assertStatus(403, send(order + "/v2/orders", "{\"customerId\":43}", alice));
+                var eventOrder = send(order + "/v2/orders", "{\"customerId\":42}", alice);
+                assertStatus(201, eventOrder);
+                long eventOrderId = JSON.readTree(eventOrder.body()).path("orderId").asLong();
+                assertStatus(200, send(order + "/v2/orders/" + eventOrderId, null, alice));
+                assertStatus(403, send(order + "/v2/orders/" + eventOrderId, null, bob));
+                assertStatus(
+                        403, send(order + "/v2/orders/" + eventOrderId + "/snapshot", "", bob));
+                assertStatus(
+                        204, send(order + "/v2/orders/" + eventOrderId + "/snapshot", "", alice));
                 for (String module : ports.keySet()) {
                     assertStatus(401, send(base(module) + "/auth/me", null, null));
                     assertStatus(200, send(base(module) + "/auth/me", null, alice));

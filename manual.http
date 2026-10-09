@@ -27,3 +27,10 @@ Authorization: Bearer {{token}}
 ### 30: process status, failure code and ordered history (owner only)
 GET http://localhost:8080/order-processes/{{sagaId}}
 Authorization: Bearer {{token}}
+
+### Event sourced order (versioned namespace)
+POST http://localhost:8080/v2/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"customerId":42}

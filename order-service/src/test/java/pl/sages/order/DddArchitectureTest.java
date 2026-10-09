@@ -100,7 +100,7 @@ class DddArchitectureTest {
                         })
                 .check(classes);
         assertEquals(
-                1, classes.stream().filter(c -> c.isAnnotatedWith(AggregateRoot.class)).count());
+                2, classes.stream().filter(c -> c.isAnnotatedWith(AggregateRoot.class)).count());
         assertEquals(1, classes.stream().filter(c -> c.isAnnotatedWith(Entity.class)).count());
         assertEquals(4, classes.stream().filter(c -> c.isAnnotatedWith(ValueObject.class)).count());
     }

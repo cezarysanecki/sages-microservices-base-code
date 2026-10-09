@@ -1,0 +1,63 @@
+@orderUrl = http://localhost:8080
+@ownerToken = WKLEJ_TOKEN_KLIENTA_42
+
+### Utwórz strumień: 201 i ETag 1
+POST {{orderUrl}}/v2/orders
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{"customerId":42}
+
+> {%
+    client.global.set("eventOrderId", response.body.orderId);
+    client.global.set("eventTag", response.headers.valueOf("ETag"));
+%}
+
+### Dodaj pozycję: 200 i nowy ETag
+POST {{orderUrl}}/v2/orders/{{eventOrderId}}/items
+Authorization: Bearer {{ownerToken}}
+If-Match: {{eventTag}}
+Content-Type: application/json
+
+{"productId":1,"quantity":{"value":2},"price":{"value":"9007199254740993","currency":"USD"}}
+
+> {%
+    client.global.set("eventTag", response.headers.valueOf("ETag"));
+%}
+
+### Rabat: 200 i nowy ETag
+POST {{orderUrl}}/v2/orders/{{eventOrderId}}/discount
+Authorization: Bearer {{ownerToken}}
+If-Match: {{eventTag}}
+Content-Type: application/json
+
+"10.25"
+
+> {%
+    client.global.set("eventTag", response.headers.valueOf("ETag"));
+%}
+
+### Odtworzony stan i dokładna kwota
+GET {{orderUrl}}/v2/orders/{{eventOrderId}}
+Authorization: Bearer {{ownerToken}}
+
+### Zapisz snapshot: 204
+POST {{orderUrl}}/v2/orders/{{eventOrderId}}/snapshot
+Authorization: Bearer {{ownerToken}}
+
+### Złóż zamówienie: 200 i nowy ETag
+PUT {{orderUrl}}/v2/orders/{{eventOrderId}}/place
+Authorization: Bearer {{ownerToken}}
+If-Match: {{eventTag}}
+
+### Replay ze snapshotem: jeden odtworzony event ogona
+GET {{orderUrl}}/v2/orders/{{eventOrderId}}/replay
+Authorization: Bearer {{ownerToken}}
+
+### Pełny replay: cztery zdarzenia, ten sam stan
+GET {{orderUrl}}/v2/orders/{{eventOrderId}}/replay?full=true
+Authorization: Bearer {{ownerToken}}
+
+### Brak If-Match: 428
+PUT {{orderUrl}}/v2/orders/{{eventOrderId}}/place
+Authorization: Bearer {{ownerToken}}
