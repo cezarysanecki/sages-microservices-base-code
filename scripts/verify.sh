@@ -12,6 +12,6 @@ fi
 cat ".verification/${stage}.log"
 docker compose config --quiet
 for check in scripts/checks/*.sh; do
-  [[ -f "$check" ]] && bash "$check"
+  if [[ -f "$check" ]]; then bash "$check"; fi
 done
 git diff --check

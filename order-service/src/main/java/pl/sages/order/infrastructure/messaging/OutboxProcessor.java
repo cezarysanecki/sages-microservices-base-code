@@ -1,9 +1,12 @@
 package pl.sages.order.infrastructure.messaging;
 
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.scheduler.Scheduled;
+import io.quarkus.scheduler.Scheduler;
 import io.smallrye.reactive.messaging.MutinyEmitter;
 import io.smallrye.reactive.messaging.kafka.KafkaRecord;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
@@ -18,17 +21,26 @@ import pl.sages.order.infrastructure.persistence.OutboxMessage;
 @Slf4j
 public class OutboxProcessor {
     private final EntityManager em;
+    private final Scheduler scheduler;
+    private volatile boolean stopping;
     private final MutinyEmitter<String> created;
     private final MutinyEmitter<String> placed;
 
     @Inject
     public OutboxProcessor(
             EntityManager em,
+            Scheduler scheduler,
             @Channel("orders-out") MutinyEmitter<String> created,
             @Channel("orders-placed-out") MutinyEmitter<String> placed) {
         this.em = em;
+        this.scheduler = scheduler;
         this.created = created;
         this.placed = placed;
+    }
+
+    void shutdown(@Observes ShutdownEvent event) {
+        stopping = true;
+        scheduler.pause();
     }
 
     @Scheduled(
@@ -36,6 +48,9 @@ public class OutboxProcessor {
             concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     @Transactional
     public void process() {
+        if (stopping) {
+            return;
+        }
         @SuppressWarnings("unchecked")
         List<OutboxMessage> messages =
                 em.createNativeQuery(
