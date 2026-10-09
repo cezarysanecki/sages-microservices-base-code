@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@io.quarkus.test.common.QuarkusTestResource(pl.sages.order.support.BrokerTestResource.class)
 @QuarkusTest
 class OrderHttpTest {
     @Inject EntityManager entityManager;

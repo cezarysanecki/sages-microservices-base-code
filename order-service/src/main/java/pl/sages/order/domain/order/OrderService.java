@@ -11,6 +11,7 @@ import pl.sages.order.domain.inventory.InventoryService;
 @ApplicationScoped
 @org.jmolecules.ddd.annotation.Service
 public class OrderService {
+    private final OrderItemPublisher publisher;
     private final OrderRepository orderRepository;
     private final Instance<DiscountPolicy> discountPolicies;
     private final InventoryService inventoryService;
@@ -19,7 +20,9 @@ public class OrderService {
     public OrderService(
             OrderRepository orderRepository,
             Instance<DiscountPolicy> discountPolicies,
-            InventoryService inventoryService) {
+            InventoryService inventoryService,
+            OrderItemPublisher publisher) {
+        this.publisher = publisher;
         this.orderRepository = orderRepository;
         this.discountPolicies = discountPolicies;
         this.inventoryService = inventoryService;
@@ -52,6 +55,13 @@ public class OrderService {
                         order -> {
                             order.addItem(productId, quantity, price);
                             applyDiscounts(order);
+                            publisher.publish(
+                                    new OrderItemAdded(
+                                            java.util.UUID.randomUUID(),
+                                            orderId,
+                                            productId,
+                                            quantity,
+                                            java.time.Instant.now()));
                             return true;
                         })
                 .orElse(false);
