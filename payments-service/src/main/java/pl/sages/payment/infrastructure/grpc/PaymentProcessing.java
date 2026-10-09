@@ -1,5 +1,6 @@
 package pl.sages.payment.infrastructure.grpc;
 
+import io.grpc.Status;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
@@ -7,7 +8,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
 import pl.sages.payment.domain.payment.PaymentService;
-import pl.sages.payment.domain.payment.PaymentStatus;
 
 @ApplicationScoped
 public class PaymentProcessing {
@@ -20,20 +20,30 @@ public class PaymentProcessing {
 
     public Multi<PaymentService.Progress> process(long orderId, long amount, String currency) {
         return Multi.createFrom()
-                .items(PaymentStatus.WAITING, PaymentStatus.PROCESSING, PaymentStatus.SUCCESS)
-                .onItem()
-                .transformToUniAndConcatenate(
-                        target ->
-                                Uni.createFrom()
-                                        .item(
-                                                () ->
-                                                        payments.simulate(
-                                                                orderId, amount, currency, target))
-                                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                                        .onItem()
-                                        .delayIt()
-                                        .by(Duration.ofMillis(100)))
-                .skip()
-                .repetitions();
+                .deferred(
+                        () -> {
+                            long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+                            return Uni.createFrom()
+                                    .item(
+                                            () -> {
+                                                if (System.nanoTime() >= deadline) {
+                                                    throw Status.DEADLINE_EXCEEDED
+                                                            .withDescription(
+                                                                    "Payment is still pending; read"
+                                                                        + " its persisted status or"
+                                                                        + " reconnect")
+                                                            .asRuntimeException();
+                                                }
+                                                return payments.progress(orderId, amount, currency);
+                                            })
+                                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                                    .onItem()
+                                    .delayIt()
+                                    .by(Duration.ofMillis(100))
+                                    .repeat()
+                                    .whilst(progress -> !progress.terminal())
+                                    .skip()
+                                    .repetitions();
+                        });
     }
 }

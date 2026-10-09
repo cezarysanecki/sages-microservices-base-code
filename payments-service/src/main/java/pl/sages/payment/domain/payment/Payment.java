@@ -12,7 +12,11 @@ import lombok.Getter;
 @Getter
 public class Payment {
     @Id
-    @GeneratedValue
+    @SequenceGenerator(
+            name = "payment_ids",
+            sequenceName = "payment_identifiers",
+            allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "payment_ids")
     @Column(name = "id")
     private Long id;
 

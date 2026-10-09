@@ -39,6 +39,7 @@ class SystemWorkflowIT {
                     .waitingFor(Wait.forLogMessage(".*Server startup complete.*\\n", 1));
     private static int orderPort;
     private static int paymentPort;
+    private static int bankPort;
 
     private static GenericContainer<?> postgres() {
         return new GenericContainer<>("postgres:18.6")
@@ -64,6 +65,18 @@ class SystemWorkflowIT {
         Startables.deepStart(orderDb, paymentDb, kafka, rabbit).join();
         orderPort = freePort();
         paymentPort = freePort();
+        bankPort = freePort();
+        Path bankSource = Path.of("..", "fixtures", "BankStub.java").toAbsolutePath().normalize();
+        Files.createDirectories(Path.of("target"));
+        processes.add(
+                new ProcessBuilder(
+                                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                                bankSource.toString(),
+                                Integer.toString(bankPort))
+                        .redirectErrorStream(true)
+                        .redirectOutput(Path.of("target", "bank-stub.log").toFile())
+                        .start());
+        awaitStatus(bankPort, "/effects", 200, Duration.ofSeconds(20));
         launch("order-service", orderPort, orderDb);
         launch("payments-service", paymentPort, paymentDb);
         awaitStatus(orderPort, "/orders/9223372036854775807", 404, Duration.ofSeconds(60));
@@ -87,6 +100,8 @@ class SystemWorkflowIT {
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                                 "-Dquarkus.http.port=" + port,
                                 "-Dquarkus.http.host=127.0.0.1",
+                                "-Dbank.base-url=http://127.0.0.1:" + bankPort,
+                                "-Dbank.enabled=true",
                                 "-Dquarkus.datasource.jdbc.url=" + jdbc(db),
                                 "-Dkafka.bootstrap.servers=" + kafka.getBootstrapServers(),
                                 "-Dquarkus.grpc.clients.PaymentService.host=localhost",
@@ -144,6 +159,7 @@ class SystemWorkflowIT {
                     assertEquals(1, rs.getInt(1));
                 }
             }
+            Thread.sleep(6000); // force a publication attempt while broker is unavailable
         } finally {
             docker.unpauseContainerCmd(kafka.getContainerId()).exec();
         }
@@ -189,9 +205,9 @@ class SystemWorkflowIT {
         assertNotNull(result);
         assertTrue(result.path("completed").asBoolean(), result.toString());
         assertTrue(result.path("failure").isNull(), result.toString());
-        assertEquals(
-                List.of("STATUS_WAITING", "STATUS_PROCESSING", "STATUS_SUCCESS"),
-                JSON.convertValue(result.path("statuses"), List.class));
+        var statuses = JSON.convertValue(result.path("statuses"), List.class);
+        assertFalse(statuses.isEmpty());
+        assertEquals("STATUS_SUCCESS", statuses.getLast());
         assertEquals(
                 "SUCCESS",
                 JSON.readTree(get(paymentPort, "/payments/order/" + order).body())

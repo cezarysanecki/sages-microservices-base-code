@@ -4,6 +4,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,16 +21,43 @@ public class PaymentService {
 
     @Transactional
     public void register(UUID messageId, long orderId, long amount, String currency) {
-        var existing = find(orderId);
-        if (existing.isPresent()) {
-            if (existing.get().getAmount() != amount
-                    || !existing.get().getCurrency().equals(currency)) {
-                throw new IllegalArgumentException(
-                        "Payment already exists with a different amount");
+        new Payment(messageId, orderId, amount, currency); // validate before inserting any record
+        String hash = fingerprint(orderId, amount, currency);
+        int added =
+                em.createNativeQuery(
+                                """
+                                insert into processed_message(message_id,payload_hash,processed_at) values(:id,:hash,now())
+                                on conflict(message_id) do nothing
+                                """)
+                        .setParameter("id", messageId)
+                        .setParameter("hash", hash)
+                        .executeUpdate();
+        if (added == 0) {
+            var existing = em.find(ProcessedMessage.class, messageId);
+            if (!hash.equals(existing.payloadHash)) {
+                throw new IllegalArgumentException("Message id reused for different payload");
             }
             return;
         }
-        em.persist(new Payment(messageId, orderId, amount, currency));
+        int created =
+                em.createNativeQuery(
+                                """
+                                insert into payment(id,order_id,amount,currency,status,message_id)
+                                values(nextval('payment_identifiers'),:order,:amount,:currency,'WAITING',:message)
+                                on conflict(order_id) do nothing
+                                """)
+                        .setParameter("order", orderId)
+                        .setParameter("amount", amount)
+                        .setParameter("currency", currency)
+                        .setParameter("message", messageId)
+                        .executeUpdate();
+        var payment = find(orderId).orElseThrow();
+        if (payment.getAmount() != amount || !payment.getCurrency().equals(currency)) {
+            throw new IllegalArgumentException("Conflicting payment");
+        }
+        if (created == 1) {
+            em.persist(new BankAuthorizationCommand(orderId, amount, currency));
+        }
     }
 
     @Transactional
@@ -38,23 +68,17 @@ public class PaymentService {
                 .findFirst();
     }
 
-    @Transactional
-    public Progress simulate(long orderId, long amount, String currency, PaymentStatus target) {
-        var payment =
-                em.createQuery("from Payment where orderId=:order", Payment.class)
-                        .setParameter("order", orderId)
-                        .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-                        .getResultStream()
-                        .findFirst()
-                        .orElseThrow(jakarta.persistence.NoResultException::new);
-        describe(payment, amount, currency);
-        if (payment.getStatus() == PaymentStatus.WAITING && target == PaymentStatus.PROCESSING) {
-            payment.markProcessing();
-        } else if (payment.getStatus() == PaymentStatus.PROCESSING
-                && target == PaymentStatus.SUCCESS) {
-            payment.authorize();
+    private static String fingerprint(long order, long amount, String currency) {
+        try {
+            return HexFormat.of()
+                    .formatHex(
+                            MessageDigest.getInstance("SHA-256")
+                                    .digest(
+                                            (order + "|" + amount + "|" + currency)
+                                                    .getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
-        return describe(payment, amount, currency);
     }
 
     @Transactional

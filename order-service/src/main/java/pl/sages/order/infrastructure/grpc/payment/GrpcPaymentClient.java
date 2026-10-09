@@ -56,10 +56,11 @@ public class GrpcPaymentClient {
 
     public ProgressView progress(UUID id) {
         var progress = requests.get(id);
-        return progress == null
-                ? null
-                : new ProgressView(
-                        List.copyOf(progress.statuses), progress.completed, progress.failure);
+        if (progress == null) {
+            return null;
+        }
+        boolean completed = progress.completed;
+        return new ProgressView(List.copyOf(progress.statuses), completed, progress.failure);
     }
 
     private static class Progress {
