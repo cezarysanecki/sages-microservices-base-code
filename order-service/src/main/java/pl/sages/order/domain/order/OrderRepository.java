@@ -12,6 +12,8 @@ public interface OrderRepository {
 
     Optional<Order> findOne(OrderId id);
 
+    Optional<Order> findOneForUpdate(OrderId id);
+
     Stream<Order> findMany();
 
     boolean deleteById(OrderId id);

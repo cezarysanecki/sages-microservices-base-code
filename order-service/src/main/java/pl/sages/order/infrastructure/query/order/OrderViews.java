@@ -16,7 +16,8 @@ public final class OrderViews {
                         order.getDiscount().jsonValue(),
                         Long.toString(order.getSubtotalPrice()),
                         Long.toString(order.getTotalPrice()),
-                        order.isPlaced()),
+                        order.isPlaced(),
+                        order.getVersion()),
                 order.getOrderItems().stream()
                         .map(
                                 item ->
@@ -40,7 +41,8 @@ public final class OrderViews {
             String discount,
             String subtotalPrice,
             String totalPrice,
-            boolean placed) {}
+            boolean placed,
+            long version) {}
 
     public record OrderItemView(
             Long id, Long productId, QuantityView quantity, PriceView price, String totalPrice) {}

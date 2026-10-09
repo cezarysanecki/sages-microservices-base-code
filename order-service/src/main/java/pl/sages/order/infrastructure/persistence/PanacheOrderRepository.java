@@ -2,6 +2,7 @@ package pl.sages.order.infrastructure.persistence;
 
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +35,11 @@ public class PanacheOrderRepository
     @Override
     public Optional<Order> findOne(OrderId id) {
         return findByIdOptional(id);
+    }
+
+    @Override
+    public Optional<Order> findOneForUpdate(OrderId id) {
+        return Optional.ofNullable(findById(id, LockModeType.PESSIMISTIC_WRITE));
     }
 
     @Override

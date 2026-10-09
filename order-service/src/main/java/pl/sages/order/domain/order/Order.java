@@ -3,6 +3,7 @@ package pl.sages.order.domain.order;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,11 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
     @EmbeddedId
     @Setter(AccessLevel.NONE)
     private OrderId id;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    @Setter(AccessLevel.NONE)
+    private long version;
 
     @Column(name = "order_date", nullable = false)
     private LocalDate orderDate;
@@ -160,7 +166,17 @@ public class Order implements org.jmolecules.ddd.types.AggregateRoot<Order, Orde
         return discount.applyTo(getSubtotalPrice());
     }
 
-    public java.util.List<OrderItem> getOrderItems() {
-        return java.util.List.copyOf(items);
+    public List<OrderItem> getOrderItems() {
+        return List.copyOf(items);
+    }
+
+    public void increaseDiscountBy(BigDecimal points) {
+        if (points == null || points.signum() <= 0) {
+            throw new IllegalArgumentException("Positive percentage points required");
+        }
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("Cannot discount an empty order");
+        }
+        discount = Discount.of(discount.percentage().add(points));
     }
 }

@@ -136,6 +136,23 @@ Content-Type: application/json
     });
 %}
 
+### Odczytaj bieżącą wersję przed zmianą rabatu
+GET http://localhost:8080/orders/{{orderId}}
+
+> {% client.global.set("orderVersion", response.body.order.version); %}
+
+### Zwiększenie rabatu z kontrolą wersji
+POST http://localhost:8080/orders/{{orderId}}/discount-increments
+Content-Type: application/json
+
+{"percentagePoints":"10","mode":"OPTIMISTIC","expectedVersion":{{orderVersion}}}
+
+### Retry po konflikcie w nowej transakcji
+POST http://localhost:8080/orders/{{orderId}}/discount-increments
+Content-Type: application/json
+
+{"percentagePoints":"15","mode":"RETRY"}
+
 ### Złożenie zamówienia — zdarzenie zapisuje się w outbox
 POST http://localhost:8080/orders/{{orderId}}/place
 
@@ -155,3 +172,4 @@ GET http://localhost:8080/payments/requests/{{paymentRequestId}}
 
 ### Update prices of unplaced orders; skipped products retain their previous price
 PUT http://localhost:8080/orders/sync/prices
+

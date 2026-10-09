@@ -1,0 +1,51 @@
+@orderUrl = http://localhost:8080
+
+### Utwórz zamówienie
+POST {{orderUrl}}/orders
+Content-Type: application/json
+
+{"customerId":42}
+
+> {%
+    client.global.set("lockingOrderId", response.body);
+%}
+
+### Dodaj pozycję
+POST {{orderUrl}}/orders/{{lockingOrderId}}/items
+Content-Type: application/json
+
+{"productId":1,"quantity":{"value":1},"price":{"value":"1000","currency":"PLN"}}
+
+### Pobierz aktualną wersję
+GET {{orderUrl}}/orders/{{lockingOrderId}}
+
+> {%
+    client.global.set("lockingVersion", response.body.order.version);
+%}
+
+### Pierwszy zapis ze wskazaną wersją: 200
+POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Content-Type: application/json
+
+{"percentagePoints":"10","mode":"OPTIMISTIC","expectedVersion":{{lockingVersion}}}
+
+### Powtórz starą wersję: 409
+POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Content-Type: application/json
+
+{"percentagePoints":"10","mode":"OPTIMISTIC","expectedVersion":{{lockingVersion}}}
+
+### Retry w nowej transakcji: 200
+POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Content-Type: application/json
+
+{"percentagePoints":"15","mode":"RETRY"}
+
+### Pessimistic: 200 i kolejny przyrost
+POST {{orderUrl}}/orders/{{lockingOrderId}}/discount-increments
+Content-Type: application/json
+
+{"percentagePoints":"5","mode":"PESSIMISTIC"}
+
+### Wynik ma uwzględniać tylko trzy udane zmiany
+GET {{orderUrl}}/orders/{{lockingOrderId}}
