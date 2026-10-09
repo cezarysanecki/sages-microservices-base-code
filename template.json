@@ -1,0 +1,24 @@
+{
+  "index_patterns": ["logs-microservices-*"],
+  "priority": 100,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "plugins.index_state_management.rollover_alias": "logs-microservices"
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "message": { "type": "text" },
+        "service": { "properties": { "name": { "type": "keyword" } } },
+        "log": { "properties": { "level": { "type": "keyword" } } },
+        "correlation": { "properties": { "id": { "type": "keyword" } } },
+        "trace": { "properties": { "id": { "type": "keyword" } } },
+        "span": { "properties": { "id": { "type": "keyword" } } },
+        "error": { "properties": { "stack_trace": { "type": "text", "index": false } } }
+      }
+    }
+  }
+}

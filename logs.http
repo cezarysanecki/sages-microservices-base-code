@@ -1,0 +1,15 @@
+@userToken = WKLEJ_TOKEN_KLIENTA_42
+
+### Wywołanie z identyfikatorem korelacji
+GET http://localhost:8078/gateway/order-service/orders/price-preview/1
+Authorization: Bearer {{userToken}}
+X-Correlation-ID: workshop-123
+
+### Znajdź logi wszystkich usług dla tego żądania
+POST http://localhost:9200/logs-microservices/_search
+Content-Type: application/json
+
+{"query":{"term":{"correlation.id":"workshop-123"}},"sort":[{"@timestamp":"asc"}]}
+
+### Sprawdź mapowanie pól logu
+GET http://localhost:9200/logs-microservices-*/_mapping

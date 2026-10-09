@@ -1,0 +1,20 @@
+{
+  "policy": {
+    "description": "Laboratorium: rollover po 1 dniu lub 100 MB, usunięcie po 7 dniach od utworzenia indeksu",
+    "default_state": "hot",
+    "ism_template": [{ "index_patterns": ["logs-microservices-*"], "priority": 100 }],
+    "states": [
+      {
+        "name": "hot",
+        "actions": [{ "rollover": { "min_index_age": "1d", "min_size": "100mb" } }],
+        "transitions": [{ "state_name": "retained" }]
+      },
+      {
+        "name": "retained",
+        "actions": [],
+        "transitions": [{ "state_name": "delete", "conditions": { "min_index_age": "7d" } }]
+      },
+      { "name": "delete", "actions": [{ "delete": {} }], "transitions": [] }
+    ]
+  }
+}

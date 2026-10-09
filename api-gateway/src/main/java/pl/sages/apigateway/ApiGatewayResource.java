@@ -1,6 +1,7 @@
 package pl.sages.apigateway;
 
 import io.smallrye.common.annotation.RunOnVirtualThread;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HEAD;
@@ -31,11 +32,13 @@ import java.util.concurrent.TimeoutException;
 import lombok.extern.slf4j.Slf4j;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
+import pl.sages.apigateway.logging.CorrelationContext;
 
 @Path("/gateway/{service}/{path:.*}")
 @RunOnVirtualThread
 @Slf4j
 public class ApiGatewayResource {
+    @Inject CorrelationContext correlation;
     private static final Set<String> ALLOWED =
             Set.of("order-service", "product-service", "payments-service");
     private static final Set<String> HOP =
@@ -204,11 +207,13 @@ public class ApiGatewayResource {
                 .forEach(
                         (name, values) -> {
                             if (!removed.contains(name.toLowerCase(Locale.ROOT))
-                                    && !name.equalsIgnoreCase("X-Request-ID")) {
+                                    && !name.equalsIgnoreCase("X-Request-ID")
+                                    && !name.equalsIgnoreCase("X-Correlation-ID")) {
                                 values.forEach(value -> builder.header(name, value));
                             }
                         });
         builder.header("X-Request-ID", requestId);
+        builder.setHeader("X-Correlation-ID", correlation.id());
         HttpResponse<byte[]> upstream =
                 executor.execute(
                         builder.build(),
