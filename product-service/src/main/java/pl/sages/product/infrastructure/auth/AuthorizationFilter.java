@@ -32,7 +32,7 @@ public class AuthorizationFilter implements ContainerRequestFilter {
                         || path.startsWith("v2/products"))) {
             return;
         }
-        access.role(path.equals("auth/me") ? "USER" : "ADMIN");
+        access.role((path.equals("auth/me") || path.startsWith("limits/")) ? "USER" : "ADMIN");
     }
 
     private static long id(String text) {

@@ -7,3 +7,15 @@ GET http://localhost:8078/reports/product-order-payment
 
 ### Export Parquet and compare full scan with preaggregation
 POST http://localhost:8078/reports/parquet/compare
+
+### 28: same authenticated client quota across Product replicas
+GET http://localhost:8082/limits/shared
+Authorization: Bearer {{token}}
+
+### 28: local quota (one bean/method per process)
+GET http://localhost:8082/limits/local
+Authorization: Bearer {{token}}
+
+### 28: bounded concurrency, independent of the rate window
+GET http://localhost:8082/limits/bulkhead
+Authorization: Bearer {{token}}

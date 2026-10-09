@@ -1,0 +1,9 @@
+@userToken = WKLEJ_TOKEN_KLIENTA_42
+
+### Powtórz sześć razy w ciągu 60 sekund
+GET http://localhost:8082/limits/local
+Authorization: Bearer {{userToken}}
+
+### Jedno wywołanie kończy się po około 500 ms
+GET http://localhost:8082/limits/bulkhead
+Authorization: Bearer {{userToken}}
