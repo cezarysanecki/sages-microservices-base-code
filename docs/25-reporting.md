@@ -48,3 +48,27 @@ Nie wymuszamy przyspieszenia niezależnego od danych i maszyny.
 
 [Wersje JDK wspierane przez Spark](https://spark.apache.org/docs/4.2.0/index.html),
 [zgodność i zarządzanie Netty BOM](https://github.com/netty/netty/wiki/Netty-4.2-Migration-Guide).
+
+## Podman na macOS
+
+Ten etap został sprawdzony z Podmanem. Wymuś natywny provider, ponieważ samo
+`podman compose` może wybrać zainstalowany `docker-compose`:
+
+```bash
+export PODMAN_COMPOSE_PROVIDER=/opt/homebrew/bin/podman-compose
+```
+
+Projekt wymaga JDK 25. Polecenie `java -version` powinno wskazywać wersję 25,
+a usługa API Podmana w VM powinna działać z `podman system service --time=0`,
+żeby Testcontainers nie tracił bezczynnych połączeń.
+
+**Najkrótsza kontrola etapu:** Uruchom trzy bazy, Kafka i RabbitMQ, a Gateway z profilem `prod,reporting`.
+
+
+RabbitMQ działa pod rootless Podmanem jako użytkownik obrazu `999:999`. Wpis
+`user: "999:999"` w `compose.yaml` zapobiega błędowi odczytu
+`/var/lib/rabbitmq/.erlang.cookie`.
+
+
+Nie uruchamiaj tego etapu na JDK 26. Apache Spark używany od etapu 25 odwołuje
+się do `jdk.internal.ref.Cleaner`; na tej maszynie poprawnie działa JDK 25.
