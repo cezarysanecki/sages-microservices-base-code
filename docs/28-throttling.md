@@ -48,3 +48,33 @@ Timeout Redis 500 ms ogranicza pojedyncze operacje. Deadline 500 ms ogranicza po
 API: [SmallRye Rate Limit](https://smallrye.io/docs/smallrye-fault-tolerance/6.4.2/reference/rate-limit.html), [Quarkus Redis transactions](https://quarkus.io/guides/redis-reference/).
 
 Odczyty GET i PTTL mogą pochodzić z różnych chwil. Stan sprawdzamy dopiero po EXEC: konflikt WATCH oznacza ponowienie, a trwały licznik bez TTL oznacza 503. Test powtarza burst 60/20 dziesięć razy na dwóch rzeczywistych replikach.
+
+## Podman na macOS
+
+Ten etap został sprawdzony z Podmanem. Wymuś natywny provider, ponieważ samo
+`podman compose` może wybrać zainstalowany `docker-compose`:
+
+```bash
+export PODMAN_COMPOSE_PROVIDER=/opt/homebrew/bin/podman-compose
+```
+
+Projekt wymaga JDK 25. Polecenie `java -version` powinno wskazywać wersję 25,
+a usługa API Podmana w VM powinna działać z `podman system service --time=0`,
+żeby Testcontainers nie tracił bezczynnych połączeń.
+
+**Najkrótsza kontrola etapu:** Uruchom `compose-limits.yml`, potem dwie repliki Product w kolejności opisanej wyżej.
+
+
+RabbitMQ działa pod rootless Podmanem jako użytkownik obrazu `999:999`. Wpis
+`user: "999:999"` w `compose.yaml` zapobiega błędowi odczytu
+`/var/lib/rabbitmq/.erlang.cookie`.
+
+
+Nie uruchamiaj tego etapu na JDK 26. Apache Spark używany od etapu 25 odwołuje
+się do `jdk.internal.ref.Cleaner`; na tej maszynie poprawnie działa JDK 25.
+
+
+Przed ręcznym uruchomieniem usług wygeneruj klucze opisane w etapie 26 i przekaż
+każdemu procesowi absolutne `JWT_PUBLIC_KEY=file:/.../.local/secrets/public_key.pem`.
+Bez klucza proces wystartuje, ale endpointy health zwrócą HTTP 500 przy
+inicjalizacji weryfikatora JWT.
