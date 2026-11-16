@@ -16,3 +16,18 @@ jMolecules wybierają agregaty, encje i value objects na podstawie semantycznych
 adnotacji: encje ukrywają konstruktory/settery, agregaty nie znają adapterów,
 value objects są niemutowalnymi rekordami. Negatywne fixture pokazują błąd
 agregatu i mutowalnego value objectu niezależnie od ich nazw.
+
+## Podman na macOS
+
+Ten etap został sprawdzony z Podmanem. Wymuś natywny provider, ponieważ samo
+`podman compose` może wybrać zainstalowany `docker-compose`:
+
+```bash
+export PODMAN_COMPOSE_PROVIDER=/opt/homebrew/bin/podman-compose
+```
+
+Projekt wymaga JDK 25. Polecenie `java -version` powinno wskazywać wersję 25,
+a usługa API Podmana w VM powinna działać z `podman system service --time=0`,
+żeby Testcontainers nie tracił bezczynnych połączeń.
+
+**Najkrótsza kontrola etapu:** Nie dochodzi nowa infrastruktura; uruchom Order jak w etapie 01.
