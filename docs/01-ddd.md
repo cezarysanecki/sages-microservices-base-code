@@ -32,3 +32,18 @@ Domena nie wymaga uruchomienia Quarkusa. `OrderDomainTest` sprawdza precyzję,
 waluty, zaokrąglanie, atomowość odrzuconych operacji i polityki. `OrderHttpTest`
 sprawdza zapis i odczyt przez HTTP, błędne wejście 400, brak zamówienia 404,
 usuwanie osieroconych pozycji oraz fizyczne nazwy kolumn snake_case.
+
+## Podman na macOS
+
+Ten etap został sprawdzony z Podmanem. Wymuś natywny provider, ponieważ samo
+`podman compose` może wybrać zainstalowany `docker-compose`:
+
+```bash
+export PODMAN_COMPOSE_PROVIDER=/opt/homebrew/bin/podman-compose
+```
+
+Projekt wymaga JDK 25. Polecenie `java -version` powinno wskazywać wersję 25,
+a usługa API Podmana w VM powinna działać z `podman system service --time=0`,
+żeby Testcontainers nie tracił bezczynnych połączeń.
+
+**Najkrótsza kontrola etapu:** `podman compose up -d order-db`, następnie uruchom Order i sprawdź `GET /q/health/ready`.
