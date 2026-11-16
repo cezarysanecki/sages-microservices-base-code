@@ -25,6 +25,7 @@ services:
       retries: 30
   rabbitmq:
     image: rabbitmq:4.3.6-management
+    user: "999:999"
     environment:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
