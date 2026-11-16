@@ -15,3 +15,43 @@ Test zatrzymuje Collector na pełną minutę, mierzy sukcesy, p95, pamięć RSS 
 `MetricsIT` sprawdza dwie rzeczywiste repliki Product przez Collector, odrębne etykiety instance, hit/miss, wyłączenie 404 z błędów technicznych, histogram oraz rzeczywiste przejście alertu FIRING → nieaktywny po naprawieniu cache.
 
 Pełny zestaw wcześniejszych ćwiczeń i osobny wariant OIDC: `bash scripts/commit-stage.sh` przed commitem.
+
+## Podman na macOS
+
+Ten etap został sprawdzony z Podmanem. Wymuś natywny provider, ponieważ samo
+`podman compose` może wybrać zainstalowany `docker-compose`:
+
+```bash
+export PODMAN_COMPOSE_PROVIDER=/opt/homebrew/bin/podman-compose
+```
+
+Projekt wymaga JDK 25. Polecenie `java -version` powinno wskazywać wersję 25,
+a usługa API Podmana w VM powinna działać z `podman system service --time=0`,
+żeby Testcontainers nie tracił bezczynnych połączeń.
+
+**Najkrótsza kontrola etapu:** Uruchom stos logów i `compose-telemetry.yml`; sprawdź Collector 13133, Jaeger 16686 i Prometheus 9091.
+
+
+RabbitMQ działa pod rootless Podmanem jako użytkownik obrazu `999:999`. Wpis
+`user: "999:999"` w `compose.yaml` zapobiega błędowi odczytu
+`/var/lib/rabbitmq/.erlang.cookie`.
+
+
+Nie uruchamiaj tego etapu na JDK 26. Apache Spark używany od etapu 25 odwołuje
+się do `jdk.internal.ref.Cleaner`; na tej maszynie poprawnie działa JDK 25.
+
+
+Przed ręcznym uruchomieniem usług wygeneruj klucze opisane w etapie 26 i przekaż
+każdemu procesowi absolutne `JWT_PUBLIC_KEY=file:/.../.local/secrets/public_key.pem`.
+Bez klucza proces wystartuje, ale endpointy health zwrócą HTTP 500 przy
+inicjalizacji weryfikatora JWT.
+
+
+Podman sam dodaje aliasy `host.docker.internal` i `host.containers.internal`.
+Nie używaj dockerowego mapowania `host.docker.internal:host-gateway`, którego
+serwer Podman 5.5 nie potrafi utworzyć.
+
+
+`TelemetryIT` mierzy RSS przez Linuxowe `/proc/<pid>/status`. Na macOS stos
+telemetryczny i aplikacje można uruchomić, ale pełny test należy wykonać w
+środowisku Linux albo zastąpić ten pomiar implementacją przenośną.
