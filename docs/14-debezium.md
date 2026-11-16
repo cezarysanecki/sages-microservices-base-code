@@ -42,3 +42,23 @@ Dowody: system-tests/target/cdc-evidence.json i debezium.log.
 
 Weryfikacja: `bash scripts/verify.sh`.
 Opis formatu i wznowienia: [dokumentacja Debezium](https://debezium.io/documentation/reference/stable/connectors/postgresql.html).
+
+## Podman na macOS
+
+Ten etap został sprawdzony z Podmanem. Wymuś natywny provider, ponieważ samo
+`podman compose` może wybrać zainstalowany `docker-compose`:
+
+```bash
+export PODMAN_COMPOSE_PROVIDER=/opt/homebrew/bin/podman-compose
+```
+
+Projekt wymaga JDK 25. Polecenie `java -version` powinno wskazywać wersję 25,
+a usługa API Podmana w VM powinna działać z `podman system service --time=0`,
+żeby Testcontainers nie tracił bezczynnych połączeń.
+
+**Najkrótsza kontrola etapu:** Uruchom profil `cdc` z `order-db`, `kafka`, `rabbitmq` i `debezium`; sprawdź status konektora.
+
+
+RabbitMQ działa pod rootless Podmanem jako użytkownik obrazu `999:999`. Wpis
+`user: "999:999"` w `compose.yaml` zapobiega błędowi odczytu
+`/var/lib/rabbitmq/.erlang.cookie`.
