@@ -30,3 +30,23 @@ częściową odpowiedź i deadline. OrderHttpTest sprawdza odczyt po klientach
 z prawdziwego PostgreSQL, pełne pozycje i izolację customerId.
 
 DTO kompozycji mają osobne pliki. CompositionMapper odpowiada za odczyt JSON i mapowanie odpowiedzi. CompositionService koordynuje wywołania i wspólny deadline. Konstruktory wstrzykujące wyłącznie zależności korzystają z Lomboka @RequiredArgsConstructor(onConstructor_ = @Inject); procesor adnotacji jest jawnie skonfigurowany także w gatewayu.
+
+## Podman na macOS
+
+Ten etap został sprawdzony z Podmanem. Wymuś natywny provider, ponieważ samo
+`podman compose` może wybrać zainstalowany `docker-compose`:
+
+```bash
+export PODMAN_COMPOSE_PROVIDER=/opt/homebrew/bin/podman-compose
+```
+
+Projekt wymaga JDK 25. Polecenie `java -version` powinno wskazywać wersję 25,
+a usługa API Podmana w VM powinna działać z `podman system service --time=0`,
+żeby Testcontainers nie tracił bezczynnych połączeń.
+
+**Najkrótsza kontrola etapu:** Uruchom Order, Product, Consul i Gateway; sprawdź endpoint kompozycji.
+
+
+RabbitMQ działa pod rootless Podmanem jako użytkownik obrazu `999:999`. Wpis
+`user: "999:999"` w `compose.yaml` zapobiega błędowi odczytu
+`/var/lib/rabbitmq/.erlang.cookie`.
