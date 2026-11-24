@@ -4,3 +4,7 @@
 .env
 .verification/
 *.log
+
+# Artefakty systemu i IDE
+.DS_Store
+.vscode/
