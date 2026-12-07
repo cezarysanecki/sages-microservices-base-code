@@ -4,6 +4,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import pl.sages.order.domain.inventory.InventoryService;
@@ -16,6 +18,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final Instance<DiscountPolicy> discountPolicies;
     private final InventoryService inventoryService;
+    private final Clock clock;
 
     @Inject
     public OrderService(
@@ -23,12 +26,14 @@ public class OrderService {
             Instance<DiscountPolicy> discountPolicies,
             InventoryService inventoryService,
             OrderItemPublisher publisher,
-            OrderCreatedPublisher createdPublisher) {
+            OrderCreatedPublisher createdPublisher,
+            Clock clock) {
         this.createdPublisher = createdPublisher;
         this.publisher = publisher;
         this.orderRepository = orderRepository;
         this.discountPolicies = discountPolicies;
         this.inventoryService = inventoryService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -45,7 +50,7 @@ public class OrderService {
 
     @Transactional
     public OrderId createOrder(Long customerId) {
-        Order order = new Order(customerId);
+        Order order = new Order(customerId, LocalDate.now(clock));
         orderRepository.upsert(order);
         createdPublisher.publish(
                 new OrderCreatedEvent(
